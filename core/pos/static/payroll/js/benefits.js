@@ -27,6 +27,25 @@ $(function () {
         $('#chkAll').prop('checked', all.length > 0 && all.length === all.filter(':checked').length);
     }
 
+    // Liquidación sugerida: la del periodo donde vence el pago (prima: junio o diciembre; intereses: enero siguiente).
+    // Si solo hay una en borrador se deja esa. Si la persona ya eligió otra, no se le cambia.
+    var runTouched = false;
+    function suggestRun() {
+        var $select = $('#bRun');
+        if (!$select.length || runTouched) { return; }
+        var p = params(), y = parseInt(p.year, 10), target;
+        if (p.kind === 'prima') { target = p.semester === '1' ? [y, 6] : [y, 12]; } else { target = [y + 1, 1]; }
+        var options = $select.find('option[data-year]'), match = null, hint = '';
+        options.each(function () {
+            var o = $(this);
+            if (parseInt(o.data('year'), 10) === target[0] && parseInt(o.data('month'), 10) === target[1]) { match = o; }   // la última del mes (Q2 o mensual)
+        });
+        if (match) { hint = 'Sugerida: la del periodo donde vence el pago.'; }
+        else if (options.length === 1) { match = options.first(); hint = 'Sugerida: es la única liquidación en borrador.'; }
+        $select.val(match ? match.val() : '');
+        $('#runHint').text(hint);
+    }
+
     function renderSummary(total) {
         $('#tileCount').text(rowsData.length);
         $('#tileTotal').text(formatMoney(total));
@@ -68,10 +87,12 @@ $(function () {
 
     function load() {
         deadline();
+        suggestRun();
         $('#boxSemester').toggle($('#bKind').val() === 'prima');
         post($.extend({action: 'list'}, params()), function (r) { rowsData = r.rows; $('#bNotes').empty(); render(); });
     }
 
+    $('#bRun').on('change', function () { runTouched = true; $('#runHint').text(''); });
     $('#bKind, #bYear, #bSemester').on('change', load);
     $('#btnCalc').on('click', function () {
         post($.extend({action: 'calculate'}, params()), function (r) {

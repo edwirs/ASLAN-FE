@@ -8,7 +8,7 @@
     <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
     <script>const CAN_CHANGE = {{ can_change|yesno:"true,false" }}, EXPORT_URL = "{% url 'payroll_benefits_export' %}";</script>
     <script src="{% static 'payroll/js/common.js' %}?v=20261128i"></script>
-    <script src="{% static 'payroll/js/benefits.js' %}?v=20261128k"></script>
+    <script src="{% static 'payroll/js/benefits.js' %}?v=20261128l"></script>
 {% endblock %}
 
 {% block content %}
@@ -62,7 +62,8 @@
             <div class="row g-2 align-items-end">
                 <div class="col-md-5"><label class="form-label fw-bold mb-1">Aplicar a la liquidación</label>
                     <select class="form-select" id="bRun"><option value="">Seleccione una liquidación en borrador...</option>
-                        {% for r in draft_runs %}<option value="{{ r.pk }}">{{ r.label }}</option>{% endfor %}</select></div>
+                        {% for r in draft_runs %}<option value="{{ r.pk }}" data-year="{{ r.year }}" data-month="{{ r.month }}" data-type="{{ r.period_type }}">{{ r.label }}</option>{% endfor %}</select>
+                    <div class="form-text" id="runHint"></div></div>
                 <div class="col-auto d-flex align-items-center gap-2">
                     <button type="button" class="btn btn-success" id="btnApply"><i class="fas fa-share"></i> Aplicar lo seleccionado</button>
                     <div class="dropdown d-inline-block">
