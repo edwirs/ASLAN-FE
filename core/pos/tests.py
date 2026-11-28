@@ -308,3 +308,41 @@ class BenefitDaysTests(SimpleTestCase):
     def test_february_counts_as_thirty_days(self):
         # Retiro el 28 de febrero: enero y febrero completos = 60 días.
         self.assertEqual(self.pb.worked_days(self.employee(retire=date(2026, 2, 28)), *self.pb.year_bounds(2026)), 60)
+
+
+class PayrollGuideTests(SimpleTestCase):
+    """Reglas de fechas de la guía del flujo: cuándo empieza a avisar y en qué color."""
+
+    def test_window_starts_30_days_before_and_lasts_15_days_after(self):
+        from core.pos import payroll_guide as guide
+        deadline = date(2026, 12, 20)
+        self.assertFalse(guide._in_window(date(2026, 11, 19), deadline))   # todavía falta mucho
+        self.assertTrue(guide._in_window(date(2026, 11, 20), deadline))    # empieza 30 días antes
+        self.assertTrue(guide._in_window(date(2026, 12, 20), deadline))
+        self.assertTrue(guide._in_window(date(2027, 1, 4), deadline))      # 15 días después sigue avisando
+        self.assertFalse(guide._in_window(date(2027, 1, 5), deadline))
+
+    def test_reminder_turns_red_when_close_or_overdue(self):
+        from core.pos import payroll_guide as guide
+        deadline = date(2026, 6, 30)
+        self.assertEqual(guide._reminder(date(2026, 6, 1), deadline, 'x', 'y', '/', 'z')['level'], 'warning')
+        self.assertEqual(guide._reminder(date(2026, 6, 25), deadline, 'x', 'y', '/', 'z')['level'], 'danger')
+        self.assertEqual(guide._reminder(date(2026, 7, 3), deadline, 'x', 'y', '/', 'z')['level'], 'danger')
+        self.assertIn('venció hace 3 día(s)', guide._reminder(date(2026, 7, 3), deadline, 'x', 'y', '/', 'z')['text'])
+
+    def test_season_of_a_run(self):
+        from core.pos import payroll_guide as guide
+        run = lambda year, month: SimpleNamespace(year=year, month=month)
+        self.assertEqual([(k, y, s) for _, k, y, s in guide._season(run(2026, 6))], [('prima', 2026, 1)])
+        self.assertEqual([(k, y, s) for _, k, y, s in guide._season(run(2026, 12))], [('prima', 2026, 2)])
+        self.assertEqual([(k, y, s) for _, k, y, s in guide._season(run(2027, 1))], [('intereses', 2026, 0)])
+        self.assertEqual(guide._season(run(2026, 9)), [])
+
+    def test_basic_problems_of_an_employee(self):
+        from core.pos import payroll_guide as guide
+        ok = SimpleNamespace(salary=Decimal('2000000'), base_salary=Decimal('1400000'), start_date=date(2025, 1, 1))
+        self.assertEqual(guide._basic_problems(ok), [])
+        bad = SimpleNamespace(salary=Decimal('0'), base_salary=Decimal('0'), start_date=None)
+        self.assertEqual(len(guide._basic_problems(bad)), 3)
+        over = SimpleNamespace(salary=Decimal('1000000'), base_salary=Decimal('1200000'), start_date=date(2025, 1, 1))
+        self.assertEqual(len(guide._basic_problems(over)), 1)

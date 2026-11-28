@@ -14,6 +14,7 @@ from django.views.generic import TemplateView
 from core.pos import payroll_benefits as benefits
 from core.pos import payroll_concepts as concepts
 from core.pos import payroll_grid as grid
+from core.pos import payroll_guide as guide
 from core.pos import payroll_leaves as leaves
 from core.pos import payroll_electronic as engine
 from core.pos import payroll_period as period
@@ -211,6 +212,9 @@ class PayrollListView(StrictPermissionMixin, TemplateView):
         context['period_ends_json'] = json.dumps(ends)
         context['existing_periods_json'] = json.dumps([f'{y}-{m}-{t}' for (y, m, t) in period.existing_periods()])
         context.update(electronic_panel_context(self.request))
+        # Guía del flujo: qué falta antes de liquidar y qué avisos hay por temporada o plazo.
+        context['readiness'] = guide.readiness(context['electronic_payroll'], today)
+        context['reminders'] = guide.reminders(today, context['electronic_payroll'])
         return context
 
 
@@ -317,6 +321,8 @@ class PayrollRunView(StrictPermissionMixin, TemplateView):
             'can_delete': user.has_perm('pos.delete_payroll') and (run.is_editable or user.has_perm('pos.close_payroll')),
             'can_print': user.has_perm('pos.print_payroll'),
         })
+        if run.is_editable:
+            context['steps'] = guide.run_steps(run, context['problems'], rows)
         return context
 
 

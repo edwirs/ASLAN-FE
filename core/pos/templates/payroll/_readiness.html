@@ -1,0 +1,25 @@
+{# Lista de «listo para liquidar»: abierta mientras falte algo y cerrada cuando todo está en orden. #}
+<details class="gn-lista" {% if not readiness.ready %}open{% endif %}>
+    <summary>
+        <i class="fas fa-{% if readiness.ready %}circle-check text-success{% else %}list-check text-warning{% endif %}"></i>
+        {% if readiness.ready %}Todo listo para liquidar{% else %}Antes de liquidar, revise esto{% endif %}
+        <span class="gn-resumen">{{ readiness.done }} de {{ readiness.total }} en orden</span>
+        <i class="fas fa-chevron-right gn-flecha"></i>
+    </summary>
+    {% for item in readiness.items %}
+        <div class="gn-item">
+            <div class="gn-icono {{ item.status }}"><i class="fas fa-{% if item.status == 'ok' %}circle-check{% elif item.status == 'warn' %}triangle-exclamation{% else %}circle-xmark{% endif %}"></i></div>
+            <div>
+                <div class="gn-titulo">{{ item.title }}</div>
+                <div class="gn-detalle">{{ item.detail }}</div>
+            </div>
+            <div class="gn-accion">
+                {% if item.action.kind == 'settings' %}
+                    {% if can_settings %}<a href="#" class="btn btn-sm btn-outline-{% if item.status == 'ok' %}secondary{% else %}warning{% endif %} js-open-settings">{{ item.action.label }}</a>{% endif %}
+                {% else %}
+                    <a href="{{ item.action.url }}" class="btn btn-sm btn-outline-{% if item.status == 'ok' %}secondary{% else %}warning{% endif %}">{{ item.action.label }}</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</details>

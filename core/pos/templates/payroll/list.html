@@ -1,6 +1,7 @@
 {% extends 'list.html' %}
 {% load static %}
 {% block assets_list %}
+    <link rel="stylesheet" href="{% static 'css/guia-nomina.css' %}?v=20261129">
     <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
     <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
     <script>
@@ -15,9 +16,9 @@
     <script>
         const EPAYROLL_URL = "{{ epayroll_url }}", EPAYROLL_YEAR = {{ epayroll_year }}, EPAYROLL_MONTH = {{ epayroll_month }};
     </script>
-    <script src="{% static 'electronic_payroll/js/list.js' %}?v=20261128d"></script>
+    <script src="{% static 'electronic_payroll/js/list.js' %}?v=20261129b"></script>
     {% endif %}
-    <script src="{% static 'payroll/js/list.js' %}?v=20261128d"></script>
+    <script src="{% static 'payroll/js/list.js' %}?v=20261129b"></script>
 {% endblock %}
 
 {% block javascript_list %}{% endblock %}
@@ -47,6 +48,8 @@
         </div>
         <div class="card-body">
             <div class="container-fluid">
+                {% include 'payroll/_reminders.html' %}
+                {% include 'payroll/_readiness.html' %}
                 <div class="alert alert-light border py-2 small d-flex flex-wrap gap-3 align-items-center">
                     <span><i class="fas fa-calendar-alt text-primary"></i> Nómina <b>{{ setting.get_frequency_display|lower }}</b></span>
                     {% if setting.frequency == 'Q' %}<span><i class="fas fa-heartbeat text-danger"></i> Aportes del empleado: <b>{% if setting.social_security_mode == 'each' %}en cada quincena{% else %}en la segunda quincena{% endif %}</b></span>{% endif %}

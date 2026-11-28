@@ -89,6 +89,7 @@ var payrollList = {
             $('#setArl').val(s.arl_risk_class);
             $('#setExonerated').prop('checked', s.exonerated);
             $('#boxSsMode').toggle(s.frequency === 'Q');
+            $('#paramYear').val(String(new Date().getFullYear()));   // por defecto, los valores legales del año en curso
             payrollList.loadParams();
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSettings')).show();
         });
@@ -144,7 +145,7 @@ $(function () {
         }, undefined, function () { payrollList.checkPeriod(); });
     });
 
-    $('#btnSettings, #lnkSettings').on('click', function (e) { e.preventDefault(); payrollList.loadSettings(); });
+    $(document).on('click', '#btnSettings, #lnkSettings, .js-open-settings', function (e) { e.preventDefault(); payrollList.loadSettings(); });
     $('#setFrequency').on('change', function () { $('#boxSsMode').toggle($(this).val() === 'Q'); });
     $('#paramYear').on('change', payrollList.loadParams);
     $('#btnSaveSettings').on('click', function () {

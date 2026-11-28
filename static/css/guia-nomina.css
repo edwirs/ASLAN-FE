@@ -1,0 +1,32 @@
+/* Guía del flujo de nómina: lista de «listo para liquidar», recordatorios y pasos de una liquidación. */
+:root { --gn-ok: #198754; --gn-warn: #f59e0b; --gn-info: #0d6efd; --gn-mute: #94a3b8; }
+
+/* ---------- Lista de «listo para liquidar» ---------- */
+.gn-lista { border: 1px solid var(--dk-borde, #dee2e6); border-radius: .75rem; margin-bottom: 1rem; overflow: hidden; }
+.gn-lista > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; background: var(--dk-elevado, #f8fafc); font-weight: 700; }
+.gn-lista > summary::-webkit-details-marker { display: none; }
+.gn-lista > summary .gn-resumen { margin-left: auto; font-weight: 600; font-size: .85rem; color: var(--dk-texto-2, #64748b); }
+.gn-lista > summary .gn-flecha { transition: transform .15s; color: var(--dk-texto-2, #64748b); }
+.gn-lista[open] > summary .gn-flecha { transform: rotate(90deg); }
+.gn-item { display: flex; align-items: flex-start; gap: .8rem; padding: .7rem 1rem; border-top: 1px solid var(--dk-borde, #e5e7eb); }
+.gn-icono { flex: 0 0 auto; width: 1.5rem; text-align: center; font-size: 1.1rem; line-height: 1.5rem; }
+.gn-icono.ok { color: var(--gn-ok); } .gn-icono.warn { color: var(--gn-warn); } .gn-icono.todo { color: #dc3545; } .gn-icono.info { color: var(--gn-info); } .gn-icono.na { color: var(--gn-mute); }
+.gn-item .gn-titulo { font-weight: 700; line-height: 1.3; }
+.gn-item .gn-detalle { font-size: .85rem; color: var(--dk-texto-2, #64748b); }
+.gn-item .gn-accion { margin-left: auto; flex: 0 0 auto; }
+
+/* ---------- Recordatorios ---------- */
+.gn-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.gn-aviso .gn-texto { flex: 1 1 320px; }
+
+/* ---------- Pasos de una liquidación ---------- */
+.gn-pasos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.gn-paso { border: 1px solid var(--dk-borde, #dee2e6); border-radius: .75rem; padding: .8rem .9rem; background: var(--dk-elevado, #f8fafc); display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.gn-paso .gn-cabeza { display: flex; align-items: center; gap: .55rem; font-weight: 700; }
+.gn-numero { flex: 0 0 auto; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; color: #fff; background: var(--gn-mute); }
+.gn-paso.ok .gn-numero { background: var(--gn-ok); } .gn-paso.warn .gn-numero { background: var(--gn-warn); } .gn-paso.info .gn-numero { background: var(--gn-info); }
+.gn-paso.na { opacity: .7; }
+.gn-paso .gn-detalle { font-size: .82rem; color: var(--dk-texto-2, #64748b); flex: 1 1 auto; }
+.gn-paso .gn-enlaces { display: flex; flex-wrap: wrap; gap: .3rem; }
+@media (max-width: 991.98px) { .gn-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .gn-pasos { grid-template-columns: 1fr; } }

@@ -1,0 +1,15 @@
+{# Los cuatro pasos de una liquidación en borrador: novedades, prestaciones, revisar y cerrar. #}
+<div class="gn-pasos">
+    {% for step in steps %}
+        <div class="gn-paso {{ step.status }}">
+            <div class="gn-cabeza">
+                <span class="gn-numero">{% if step.status == 'ok' %}<i class="fas fa-check"></i>{% else %}{{ step.number }}{% endif %}</span>
+                {{ step.title }}
+            </div>
+            <div class="gn-detalle">{{ step.detail }}</div>
+            {% if step.links %}
+                <div class="gn-enlaces">{% for link in step.links %}<a href="{{ link.url }}" class="btn btn-sm btn-outline-secondary">{{ link.label }}</a>{% endfor %}</div>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>

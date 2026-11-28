@@ -1,0 +1,7 @@
+{# Avisos con fecha (prima, intereses y cesantías, plazo de la DIAN). Solo aparecen en su temporada y mientras falte algo. #}
+{% for r in reminders %}
+    <div class="alert alert-{{ r.level }} py-2 mb-2 gn-aviso">
+        <div class="gn-texto"><i class="fas fa-{% if r.level == 'danger' %}exclamation-circle{% else %}bell{% endif %}"></i> <b>{{ r.title }}:</b> {{ r.text }}</div>
+        <a href="{{ r.url }}" class="btn btn-sm btn-outline-{% if r.level == 'danger' %}danger{% else %}dark{% endif %}">{{ r.label }}</a>
+    </div>
+{% endfor %}

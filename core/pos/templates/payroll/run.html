@@ -1,6 +1,7 @@
 {% extends 'body.html' %}
 {% load static humanize %}
 {% block assets %}
+    <link rel="stylesheet" href="{% static 'css/guia-nomina.css' %}?v=20261129">
     <link rel="stylesheet" href="{% static 'lib/datatables-1.10.25/css/dataTables.bootstrap5.min.css' %}"/>
     <script src="{% static 'lib/datatables-1.10.25/js/jquery.dataTables.js' %}"></script>
     <script src="{% static 'lib/datatables-1.10.25/js/dataTables.bootstrap5.min.js' %}"></script>
@@ -34,6 +35,7 @@
         </div>
     </div>
     <div class="card-body">
+        {% if steps %}{% include 'payroll/_steps.html' %}{% endif %}
         {% if problems %}
             <div class="alert alert-warning"><b><i class="fas fa-exclamation-triangle"></i> Antes de liquidar:</b><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
         {% endif %}
