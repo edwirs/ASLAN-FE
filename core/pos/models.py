@@ -28,6 +28,20 @@ from core.pos.choices import TAX_RESPONSIBILITY
 from core.pos.choices import CREDIT_NOTE_OPERATION_TYPE
 from core.pos.choices import CREDIT_NOTE_CORRECTION_CONCEPT
 from core.pos.choices import FACTUS_ENVIRONMENT
+from core.pos.choices import FACTUS_PURPOSE
+from core.pos.choices import PAYROLL_DOCUMENT_TYPES
+from core.pos.choices import PAYROLL_WORKER_TYPES
+from core.pos.choices import PAYROLL_WORKER_SUBTYPES
+from core.pos.choices import PAYROLL_PAYMENT_METHODS
+from core.pos.choices import PAYROLL_ACCOUNT_TYPES
+from core.pos.choices import PAYROLL_PERIOD_CODES
+from core.pos.choices import CONTRACT_TO_FACTUS
+from core.pos.choices import ELECTRONIC_PAYROLL_STATUS
+from core.pos.choices import NON_SALARY_CONCEPTS
+from core.pos.choices import PAYROLL_FREQUENCY
+from core.pos.choices import PAYROLL_SS_MODE
+from core.pos.choices import ARL_RISK_CLASSES
+from core.pos.choices import PAYROLL_RUN_STATUS
 from core.user.models import User
 from core.security.registry import perms_for
 
@@ -1022,7 +1036,7 @@ class SaleCreditPayment(models.Model):
         permissions = perms_for('pos.SaleCreditPayment')
 
 class Employee(models.Model):
-    dni = models.CharField(max_length=13, unique=True, verbose_name='Número de cedula')
+    dni = models.CharField(max_length=13, unique=True, verbose_name='Número de documento')
     names = models.CharField(max_length=150, null=True, blank=True, verbose_name='Nombres')
     image = models.ImageField(upload_to='user/%Y/%m/%d', null=True, blank=True, verbose_name='Imagen')
     email = models.EmailField(null=True, blank=True, verbose_name='Correo electrónico')
@@ -1030,18 +1044,41 @@ class Employee(models.Model):
     address = models.CharField(max_length=255, blank=True, null=True,verbose_name='Dirección')
     birth_date = models.DateField(verbose_name='Fecha de nacimiento')
     contract_type = models.CharField(max_length=50, choices=TIPO_CONTRATO, default=TIPO_CONTRATO[0][0], verbose_name='Tipo de contrato')
-    salary = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Salario neto')
-    base_salary = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Salario base',default='1423500')
+    salary = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Remuneración total mensual',
+                                 help_text='Todo lo que recibe el empleado al mes: parte salarial más parte no salarial (si maneja 70/30).')
+    base_salary = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Salario base (parte salarial)',default='1423500',
+                                      help_text='La parte salarial (p. ej. el 70 %): es el sueldo y la base de salud, pensión, prima y cesantías. Si no maneja 70/30, es igual a la remuneración total.')
     start_date = models.DateField(verbose_name='Fecha de ingreso')
     retire_date = models.DateField(blank=True, null=True,verbose_name='Fecha de retiro')
     eps = models.CharField(max_length=100,null=True, verbose_name="Entidad Promotora de Salud")
     afp = models.CharField(max_length=100,null=True, verbose_name="Fondo de pensiones")
     arl = models.CharField(max_length=100,null=True, verbose_name="Administradora de Riesgos Laborales")
     caja_compensacion = models.CharField(max_length=100, blank=True, null=True,verbose_name='Caja de compensacion')
+    cesantias_fund = models.CharField(max_length=100, blank=True, default='', verbose_name='Fondo de cesantías')
     is_active = models.BooleanField(default=True, verbose_name='Estado')
     social_security = models.BooleanField(default=True, verbose_name='Seguridad social')
     register_date = models.DateTimeField(auto_now_add=True, verbose_name='Fecha de registro')
     updated_date = models.DateTimeField(auto_now_add=True, null=True)
+
+    # --- Datos para la nómina electrónica (solo se exigen si la empresa tiene ese módulo) ---
+    first_name = models.CharField(max_length=60, blank=True, default='', verbose_name='Primer nombre')
+    other_names = models.CharField(max_length=60, blank=True, default='', verbose_name='Otros nombres')
+    first_surname = models.CharField(max_length=60, blank=True, default='', verbose_name='Primer apellido')
+    second_surname = models.CharField(max_length=60, blank=True, default='', verbose_name='Segundo apellido')
+    identification_document_code = models.CharField(max_length=2, choices=PAYROLL_DOCUMENT_TYPES, default='13', verbose_name='Tipo de documento')
+    country_code = models.CharField(max_length=2, default='CO', verbose_name='País (código)')
+    municipality = models.ForeignKey('Municipio', null=True, blank=True, on_delete=models.SET_NULL, related_name='employees', verbose_name='Municipio de residencia')
+    has_integral_salary = models.BooleanField(default=False, verbose_name='Salario integral')
+    has_high_risk = models.BooleanField(default=False, verbose_name='Actividad de alto riesgo')
+    worker_type_code = models.CharField(max_length=2, choices=PAYROLL_WORKER_TYPES, default='01', verbose_name='Tipo de trabajador')
+    worker_subtype = models.CharField(max_length=2, choices=PAYROLL_WORKER_SUBTYPES, default='00', verbose_name='Subtipo de trabajador')
+    employee_code = models.CharField(max_length=20, blank=True, default='', verbose_name='Código interno')
+    non_salary_concept = models.CharField(max_length=8, choices=NON_SALARY_CONCEPTS, default='bono:4', verbose_name='Concepto de la parte no salarial',
+                                          help_text='Cómo se reporta a la DIAN lo que se paga por encima del salario base (esquema 70/30).')
+    payment_method_code = models.CharField(max_length=3, choices=PAYROLL_PAYMENT_METHODS, default='10', verbose_name='Forma de pago')
+    bank_name = models.CharField(max_length=80, blank=True, default='', verbose_name='Banco')
+    account_type = models.CharField(max_length=1, choices=PAYROLL_ACCOUNT_TYPES, blank=True, default='', verbose_name='Tipo de cuenta')
+    account_number = models.CharField(max_length=30, blank=True, default='', verbose_name='Número de cuenta')
 
     class Meta:
         verbose_name = 'Empleado'
@@ -1052,7 +1089,58 @@ class Employee(models.Model):
 
     def __str__(self):
         return f"{self.names}"
-    
+
+    @property
+    def non_salary_amount(self):
+        """Parte no salarial mensual (esquema 70/30): remuneración total menos salario base."""
+        return max(Decimal(self.salary or 0) - Decimal(self.base_salary or 0), Decimal('0'))
+
+    def composed_name(self):
+        """Nombre completo armado con las partes que exige la DIAN (vacío si no se llenaron)."""
+        return ' '.join(p for p in (self.first_name, self.other_names, self.first_surname, self.second_surname) if p)
+
+    def suggested_name_parts(self):
+        """Parte ``names`` en nombre/apellidos para precargar el formulario (el usuario siempre lo confirma)."""
+        words = (self.names or '').split()
+        if len(words) >= 4:
+            return {'first_name': words[0], 'other_names': ' '.join(words[1:-2]), 'first_surname': words[-2], 'second_surname': words[-1]}
+        if len(words) == 3:
+            return {'first_name': words[0], 'other_names': '', 'first_surname': words[1], 'second_surname': words[2]}
+        if len(words) == 2:
+            return {'first_name': words[0], 'other_names': '', 'first_surname': words[1], 'second_surname': ''}
+        return {'first_name': words[0] if words else '', 'other_names': '', 'first_surname': '', 'second_surname': ''}
+
+    def electronic_payroll_problems(self):
+        """Datos que faltan o no sirven para enviar a este empleado en nómina electrónica (lista vacía = todo bien)."""
+        problems = []
+        if self.contract_type not in CONTRACT_TO_FACTUS:
+            problems.append('El tipo de contrato «%s» no existe en nómina electrónica (los contratistas se reportan con documento soporte).' % self.get_contract_type_display())
+        if not self.first_name:
+            problems.append('Falta el primer nombre.')
+        if not self.first_surname:
+            problems.append('Falta el primer apellido.')
+        if not self.address:
+            problems.append('Falta la dirección.')
+        if self.country_code == 'CO' and not self.municipality_id:
+            problems.append('Falta el municipio de residencia.')
+        if not self.salary or self.salary <= 0:
+            problems.append('Falta la remuneración total.')
+        if not self.base_salary or self.base_salary <= 0:
+            problems.append('Falta el salario base.')
+        elif self.salary and self.base_salary > self.salary:
+            problems.append('El salario base (parte salarial) no puede ser mayor que la remuneración total.')
+        if not self.start_date:
+            problems.append('Falta la fecha de ingreso.')
+        if self.payment_method_code in ('42', '47', '98') and not (self.bank_name and self.account_type and self.account_number):
+            problems.append('La forma de pago exige banco, tipo y número de cuenta.')
+        return problems
+
+    def save(self, *args, **kwargs):
+        # «names» es el nombre completo para mostrar y buscar: se arma siempre con las partes (una sola captura).
+        if self.composed_name():
+            self.names = self.composed_name()
+        super().save(*args, **kwargs)
+
     def toJSON(self):
         item = model_to_dict(self)
         # Si usas un campo con choices, mostrar su texto legible:
@@ -1134,6 +1222,37 @@ class Employee(models.Model):
     def total_seguridad_social(self):
         return self.total_empleado + self.total_empresa
     
+class EmployeeSalaryHistory(models.Model):
+    """Salario de un empleado «vigente desde» una fecha. Con el historial, las nóminas de periodos pasados usan el salario que regía entonces.
+
+    ``salary`` es la remuneración total y ``base_salary`` la parte salarial (igual a la total si no maneja 70/30). La primera fila (línea
+    base) se crea sola, con la fecha de ingreso, cuando se registra el primer cambio. Los campos ``salary`` y ``base_salary`` del
+    empleado guardan el valor vigente hoy.
+    """
+    employee = models.ForeignKey('Employee', on_delete=models.CASCADE, related_name='salary_history', verbose_name='Empleado')
+    effective_date = models.DateField(verbose_name='Vigente desde')
+    salary = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Remuneración total mensual')
+    base_salary = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Salario base (parte salarial)')
+    is_baseline = models.BooleanField(default=False, verbose_name='Valor inicial')
+    note = models.CharField(max_length=200, blank=True, default='', verbose_name='Motivo')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Historial de salario'
+        verbose_name_plural = 'Historial de salarios'
+        ordering = ['effective_date', 'id']
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=['employee', 'effective_date'], name='unique_salary_change_per_day')]
+
+    @property
+    def non_salary(self):
+        return max(self.salary - self.base_salary, Decimal('0'))
+
+    def __str__(self):
+        return f'{self.employee.names} · {self.effective_date:%d/%m/%Y} · ${self.salary:,.0f}'
+
+
 class Payroll(models.Model):
     employee = models.ForeignKey('Employee', on_delete=models.CASCADE, related_name='payrolls', verbose_name='Empleado')
     period = models.DateField(help_text="Mes y año de la nómina (usar el primer día del mes)", verbose_name='Periodo')
@@ -1153,6 +1272,12 @@ class Payroll(models.Model):
 
     generated_at = models.DateTimeField(auto_now_add=True)
 
+    # --- Liquidación por periodos (las filas anteriores no tienen ``run`` y se muestran como históricas) ---
+    run = models.ForeignKey('PayrollRun', null=True, blank=True, on_delete=models.CASCADE, related_name='lines', verbose_name='Liquidación')
+    ibc = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False, verbose_name='IBC del periodo')
+    loans_applied = models.JSONField(default=list, blank=True, editable=False)   # [{"id": movimiento, "amount": valor}] descontados al cerrar
+    updated_at = models.DateTimeField(auto_now=True)
+
     class Meta:
         verbose_name = 'Nomina'
         verbose_name_plural = 'Nominas'
@@ -1160,8 +1285,39 @@ class Payroll(models.Model):
         default_permissions = ()
         permissions = perms_for('pos.Payroll')
 
+    @property
+    def year(self):
+        return self.period.year
+
+    @property
+    def month(self):
+        return self.period.month
+
+    @property
+    def is_editable(self):
+        return self.run_id is not None and self.run.status == 'draft'
+
+    def sync_totals(self, accruals, deductions, concepts):
+        """Llamado por el motor de cálculo: deja los totales y el resumen por rubros (compatibles con la nómina anterior)."""
+        suel = sum((c.amount for c in concepts if c.kind == 'accrual' and c.code == 'suel'), Decimal('0'))
+        trans = sum((c.amount for c in concepts if c.kind == 'accrual' and c.code == 'tra' and c.type_code == '1'), Decimal('0'))
+        overtime = sum((c.amount for c in concepts if c.kind == 'accrual' and c.code == 'hora'), Decimal('0'))
+        ss = sum((c.amount for c in concepts if c.kind == 'deduction' and c.code in ('salu', 'pens', 'dedu')), Decimal('0'))
+        self.base_salary = suel
+        self.transportation_allowance = trans
+        self.overtime_hours_value = overtime
+        self.other_earnings = accruals - suel - trans - overtime
+        self.social_security = ss
+        self.deductions = deductions - ss
+        self.total_earned = accruals
+        self.total_payable = accruals - deductions
+
+    def save_totals(self):
+        super().save(update_fields=['base_salary', 'transportation_allowance', 'overtime_hours_value', 'other_earnings', 'social_security',
+                                    'deductions', 'total_earned', 'total_payable', 'ibc', 'updated_at'])
+
     def __str__(self):
-        return f"Payroll {self.get_period_type_display()} {self.period.strftime('%Y-%m')} - {self.employee.first_name}"
+        return f"Payroll {self.get_period_type_display()} {self.period.strftime('%Y-%m')} - {self.employee.names}"
 
     from decimal import Decimal, ROUND_HALF_UP
 
@@ -1201,8 +1357,318 @@ class Payroll(models.Model):
         self.total_payable = total_payable.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
     def save(self, *args, **kwargs):
-        self.calculate_totals()
+        if not self.run_id:   # nómina anterior (sin liquidación por periodos): se calcula como siempre
+            self.calculate_totals()
+        else:   # línea de una liquidación por periodos: el motor de cálculo llena los valores; aquí solo se inicializan
+            for name in ('base_salary', 'total_earned', 'total_payable'):
+                if getattr(self, name) is None:
+                    setattr(self, name, Decimal('0'))
         super().save(*args, **kwargs)
+
+class PayrollParameter(models.Model):
+    """Valores legales de un año para calcular la nómina electrónica (se actualizan cada enero)."""
+    year = models.PositiveSmallIntegerField(unique=True, verbose_name='Año')
+    minimum_wage = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Salario mínimo mensual')
+    transport_allowance = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Auxilio de transporte mensual')
+    monthly_hours = models.DecimalField(max_digits=6, decimal_places=2, default=220, verbose_name='Horas laborales al mes',
+                                        help_text='Divisor del valor de la hora (220 con jornada de 44 h semanales).')
+
+    class Meta:
+        verbose_name = 'Parámetro de nómina'
+        verbose_name_plural = 'Parámetros de nómina'
+        ordering = ['-year']
+        default_permissions = ()
+
+    def __str__(self):
+        return f'Parámetros {self.year}'
+
+
+class PayrollSetting(models.Model):
+    """Cómo liquida la nómina esta empresa (una sola fila por empresa): periodicidad y reglas de aportes."""
+    frequency = models.CharField(max_length=1, choices=PAYROLL_FREQUENCY, default='Q', verbose_name='Periodicidad de la nómina')
+    social_security_mode = models.CharField(max_length=4, choices=PAYROLL_SS_MODE, default='each', verbose_name='Seguridad social del empleado (quincenal)')
+    arl_risk_class = models.PositiveSmallIntegerField(choices=ARL_RISK_CLASSES, default=1, verbose_name='Clase de riesgo ARL')
+    exonerated = models.BooleanField(default=True, verbose_name='Exonerada de salud, SENA e ICBF',
+                                     help_text='Art. 114-1 del Estatuto Tributario: personas jurídicas (y naturales con 2 o más trabajadores) por empleados que ganen menos de 10 salarios mínimos.')
+
+    class Meta:
+        verbose_name = 'Configuración de nómina'
+        verbose_name_plural = 'Configuración de nómina'
+        default_permissions = ()
+
+    def __str__(self):
+        return f'Nómina {self.get_frequency_display().lower()}'
+
+    @classmethod
+    def get(cls):
+        setting, _ = cls.objects.get_or_create(pk=1)
+        return setting
+
+    @property
+    def period_types(self):
+        return ['Q1', 'Q2'] if self.frequency == 'Q' else ['M']
+
+
+class PayrollRun(models.Model):
+    """Liquidación de nómina de UN periodo (primera quincena, segunda quincena o mes) para todos los empleados."""
+    year = models.PositiveSmallIntegerField(verbose_name='Año')
+    month = models.PositiveSmallIntegerField(verbose_name='Mes')
+    period_type = models.CharField(max_length=2, choices=PERIODO_NOMINA, verbose_name='Periodo')
+    status = models.CharField(max_length=6, choices=PAYROLL_RUN_STATUS, default='draft', verbose_name='Estado')
+    payment_date = models.DateField(null=True, blank=True, verbose_name='Fecha de pago')
+    notes = models.CharField(max_length=250, blank=True, default='', verbose_name='Observaciones')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Liquidación de nómina'
+        verbose_name_plural = 'Liquidaciones de nómina'
+        ordering = ['-year', '-month', 'period_type']
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=['year', 'month', 'period_type'], name='unique_payroll_run_period')]
+
+    def __str__(self):
+        return self.label
+
+    MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+    PERIOD_NAMES = {'Q1': 'Primera quincena', 'Q2': 'Segunda quincena', 'M': 'Mes completo'}
+
+    @property
+    def label(self):
+        return f'{self.PERIOD_NAMES[self.period_type]} de {self.MONTHS[self.month - 1]} {self.year}'
+
+    @property
+    def period_key(self):
+        return f'{self.year}-{self.month:02d}'
+
+    @property
+    def is_editable(self):
+        return self.status == 'draft'
+
+
+class EmployeeLeave(models.Model):
+    """Ausencia de un empleado con rango de fechas (vacaciones, licencia o incapacidad).
+
+    Se registra UNA sola vez: al liquidar, sus días se reparten solos entre las quincenas (o meses) que toca y generan los conceptos
+    de cada liquidación (``PayrollConcept.leave``).
+    """
+    KINDS = (
+        ('vaca:1', 'Vacaciones disfrutadas'),
+        ('lice:1', 'Licencia de maternidad o paternidad'),
+        ('lice:2', 'Licencia remunerada'),
+        ('lice:3', 'Licencia no remunerada'),
+        ('inca:1', 'Incapacidad común (EPS)'),
+        ('inca:2', 'Incapacidad profesional (ARL)'),
+        ('inca:3', 'Incapacidad laboral (ARL)'),
+    )
+    employee = models.ForeignKey('Employee', on_delete=models.CASCADE, related_name='leaves', verbose_name='Empleado')
+    kind = models.CharField(max_length=8, choices=KINDS, verbose_name='Tipo')
+    start_date = models.DateField(verbose_name='Desde')
+    end_date = models.DateField(verbose_name='Hasta')
+    note = models.CharField(max_length=150, blank=True, default='', verbose_name='Observación')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Ausencia'
+        verbose_name_plural = 'Ausencias'
+        ordering = ['-start_date', '-id']
+        default_permissions = ()
+
+    def __str__(self):
+        return f'{self.employee.names} · {self.get_kind_display()} · {self.start_date:%d/%m/%Y} al {self.end_date:%d/%m/%Y}'
+
+
+class EmployeeBenefit(models.Model):
+    """Prestación social liquidada a un empleado: prima, cesantías, intereses a las cesantías o vacaciones en dinero.
+
+    Se calcula para un periodo (semestre o año) o hasta el retiro (``contract_end``) y, cuando se paga con la nómina, se aplica a la
+    línea de una liquidación (``run``) como concepto. Hay una sola por empleado, tipo, año y semestre: así no se paga dos veces.
+    """
+    KINDS = (('prima', 'Prima de servicios'), ('cesantias', 'Cesantías'), ('intereses', 'Intereses a las cesantías'), ('vacaciones', 'Vacaciones en dinero'))
+    employee = models.ForeignKey('Employee', on_delete=models.CASCADE, related_name='benefits', verbose_name='Empleado')
+    kind = models.CharField(max_length=12, choices=KINDS, verbose_name='Prestación')
+    year = models.PositiveSmallIntegerField(verbose_name='Año')
+    semester = models.PositiveSmallIntegerField(default=0, verbose_name='Semestre', help_text='1 o 2 para la prima; 0 para lo anual (cesantías, intereses, vacaciones)')
+    start_date = models.DateField(verbose_name='Desde')
+    end_date = models.DateField(verbose_name='Hasta')
+    days = models.DecimalField(max_digits=7, decimal_places=2, default=0, verbose_name='Días')
+    base_salary = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Salario base')
+    variable_average = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Promedio variable')
+    transport = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Auxilio de transporte')
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Valor')
+    contract_end = models.BooleanField(default=False, verbose_name='Liquidación de contrato')
+    note = models.CharField(max_length=250, blank=True, default='')
+    run = models.ForeignKey('PayrollRun', null=True, blank=True, on_delete=models.SET_NULL, related_name='benefits', verbose_name='Aplicada a la liquidación')
+    consigned_on = models.DateField(null=True, blank=True, verbose_name='Consignada al fondo el')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Prestación social'
+        verbose_name_plural = 'Prestaciones sociales'
+        ordering = ['-year', '-semester', 'employee__names']
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=['employee', 'kind', 'year', 'semester'], name='unique_benefit_per_period')]
+
+    def __str__(self):
+        return f'{self.employee.names} · {self.get_kind_display()} {self.year}{f"-{self.semester}" if self.semester else ""} · ${self.amount:,.0f}'
+
+    @property
+    def base_total(self):
+        return self.base_salary + self.variable_average + self.transport
+
+    @property
+    def state(self):
+        """sin aplicar · en la liquidación (borrador) · pagada · consignada."""
+        if self.consigned_on:
+            return 'consigned'
+        if not self.run_id:
+            return 'pending'
+        return 'paid' if self.run.status == 'closed' else 'draft'
+
+
+class PayrollConcept(models.Model):
+    """Una línea (devengado o deducción) de la liquidación de un empleado. Las ``is_auto`` se recalculan solas."""
+    KINDS = (('accrual', 'Devengado'), ('deduction', 'Deducción'))
+    payroll = models.ForeignKey(Payroll, on_delete=models.CASCADE, related_name='concepts')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    code = models.CharField(max_length=6, verbose_name='Concepto')
+    type_code = models.CharField(max_length=2, blank=True, default='', verbose_name='Tipo')
+    description = models.CharField(max_length=150, blank=True, default='', verbose_name='Descripción')
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, verbose_name='Cantidad')
+    percentage = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, verbose_name='Porcentaje')
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Valor')
+    start_date = models.DateTimeField(null=True, blank=True, verbose_name='Desde')
+    end_date = models.DateTimeField(null=True, blank=True, verbose_name='Hasta')
+    is_auto = models.BooleanField(default=False)
+    leave = models.ForeignKey(EmployeeLeave, null=True, blank=True, on_delete=models.SET_NULL, related_name='+', verbose_name='Ausencia de origen')
+    benefit = models.ForeignKey(EmployeeBenefit, null=True, blank=True, on_delete=models.SET_NULL, related_name='concepts', verbose_name='Prestación de origen')
+
+    class Meta:
+        verbose_name = 'Concepto de liquidación'
+        verbose_name_plural = 'Conceptos de liquidación'
+        ordering = ['kind', 'id']
+        default_permissions = ()
+
+    def __str__(self):
+        return f'{self.kind}:{self.code} {self.amount}'
+
+
+class ElectronicPayroll(models.Model):
+    """Documento soporte de nómina electrónica: UNO por empleado y por mes (una nómina quincenal lleva las dos fechas de pago)."""
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='electronic_payrolls', verbose_name='Empleado')
+    year = models.PositiveSmallIntegerField(verbose_name='Año')
+    month = models.PositiveSmallIntegerField(verbose_name='Mes')
+    period_code = models.CharField(max_length=1, choices=PAYROLL_PERIOD_CODES, default='4', verbose_name='Periodicidad')
+    payment_dates = models.JSONField(default=list, blank=True, verbose_name='Fechas de pago')
+    days_worked = models.PositiveSmallIntegerField(default=30, verbose_name='Días del periodo')
+    observation = models.CharField(max_length=250, blank=True, default='', verbose_name='Observación')
+    status = models.CharField(max_length=10, choices=ELECTRONIC_PAYROLL_STATUS, default='draft', verbose_name='Estado')
+
+    total_accruals = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Total devengado')
+    total_deductions = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Total deducciones')
+    net_balance = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Neto a pagar')
+    ibc = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False, verbose_name='IBC del mes')
+
+    # Respuesta de Factus / DIAN
+    send_attempts = models.PositiveSmallIntegerField(default=0)
+    reference_code = models.CharField(max_length=60, blank=True, default='', verbose_name='Código de referencia')
+    number = models.CharField(max_length=40, blank=True, default='', verbose_name='Número')
+    cune = models.CharField(max_length=200, blank=True, default='', verbose_name='CUNE')
+    qr = models.CharField(max_length=500, blank=True, default='', verbose_name='QR DIAN')
+    validated_at = models.DateTimeField(null=True, blank=True, verbose_name='Validada el')
+    dian_errors = models.JSONField(default=dict, blank=True, verbose_name='Notificaciones DIAN')
+    last_error = models.TextField(blank=True, default='', verbose_name='Último error')
+    request_payload = models.JSONField(default=dict, blank=True)
+    response_body = models.JSONField(default=dict, blank=True)
+
+    # Nota de ajuste (eliminación ante la DIAN)
+    adjustment_reference = models.CharField(max_length=60, blank=True, default='')
+    adjustment_number = models.CharField(max_length=40, blank=True, default='')
+    adjustment_cune = models.CharField(max_length=200, blank=True, default='')
+    adjustment_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Nómina electrónica'
+        verbose_name_plural = 'Nóminas electrónicas'
+        ordering = ['-year', '-month', 'employee__names']
+        default_permissions = ()
+        permissions = perms_for('pos.ElectronicPayroll')
+        constraints = [
+            models.UniqueConstraint(fields=['employee', 'year', 'month'], condition=~models.Q(status='deleted'),
+                                    name='unique_active_electronic_payroll_per_month'),
+        ]
+
+    def __str__(self):
+        return f'Nómina {self.year}-{self.month:02d} · {self.employee.names}'
+
+    @property
+    def is_editable(self):
+        return self.status in ('draft', 'rejected')
+
+    def sync_totals(self, accruals, deductions, concepts):
+        """Llamado por el motor de cálculo."""
+        self.total_accruals, self.total_deductions, self.net_balance = accruals, deductions, accruals - deductions
+
+    def save_totals(self):
+        super().save(update_fields=['total_accruals', 'total_deductions', 'net_balance', 'ibc', 'updated_at'])
+
+    @property
+    def period_label(self):
+        return f'{self.year}-{self.month:02d}'
+
+    def toJSON(self):
+        return {
+            'id': self.id,
+            'employee': self.employee.names,
+            'employee_id': self.employee_id,
+            'dni': self.employee.dni,
+            'period': self.period_label,
+            'period_code': self.get_period_code_display(),
+            'days_worked': self.days_worked,
+            'status': {'id': self.status, 'name': self.get_status_display()},
+            'number': self.number,
+            'cune': self.cune,
+            'total_accruals': float(self.total_accruals),
+            'total_deductions': float(self.total_deductions),
+            'net_balance': float(self.net_balance),
+            'has_adjustment': bool(self.adjustment_number),
+            'adjustment_number': self.adjustment_number,
+            'last_error': self.last_error,
+        }
+
+
+class ElectronicPayrollConcept(models.Model):
+    """Una línea (devengado o deducción) de la nómina electrónica. Las ``is_auto`` se recalculan solas; las demás las digita el usuario."""
+    KINDS = (('accrual', 'Devengado'), ('deduction', 'Deducción'))
+    payroll = models.ForeignKey(ElectronicPayroll, on_delete=models.CASCADE, related_name='concepts')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    code = models.CharField(max_length=6, verbose_name='Concepto')
+    type_code = models.CharField(max_length=2, blank=True, default='', verbose_name='Tipo')
+    description = models.CharField(max_length=150, blank=True, default='', verbose_name='Descripción')
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, verbose_name='Cantidad')
+    percentage = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, verbose_name='Porcentaje')
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=0, verbose_name='Valor')
+    start_date = models.DateTimeField(null=True, blank=True, verbose_name='Desde')
+    end_date = models.DateTimeField(null=True, blank=True, verbose_name='Hasta')
+    is_auto = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = 'Concepto de nómina electrónica'
+        verbose_name_plural = 'Conceptos de nómina electrónica'
+        ordering = ['kind', 'id']
+        default_permissions = ()
+
+    def __str__(self):
+        return f'{self.kind}:{self.code} {self.amount}'
+
 
 class InventoryGroup(models.Model):
     name = models.CharField(max_length=50, unique=True, verbose_name='Grupo Inventario')
@@ -1333,11 +1799,23 @@ class EmployeeTransaction(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     is_paid = models.BooleanField(default=False)
     balance = models.DecimalField(max_digits=9, decimal_places=2, default=0)
+    # Descuento en cuotas: sin cuota, en cada nómina se propone descontar todo el saldo; con cuota, solo la cuota por periodo de nómina.
+    installments = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='Número de cuotas')
+    installment_amount = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True, verbose_name='Valor de la cuota')
+    first_deduction_date = models.DateField(null=True, blank=True, verbose_name='Descontar desde')
 
     def save(self, *args, **kwargs):
         if not self.balance:
             self.balance = self.amount
         super().save(*args, **kwargs)
+
+    @property
+    def remaining_installments(self):
+        """Cuotas que faltan por descontar (según el saldo); None si no tiene cuotas."""
+        if not self.installment_amount or self.is_paid:
+            return None
+        balance = Decimal(self.balance or self.amount or 0)
+        return int((balance / self.installment_amount).to_integral_value(rounding='ROUND_CEILING')) if balance > 0 else 0
 
     def __str__(self):
         return f"{self.employee} - {self.get_transaction_type_display()} - {self.amount}"
@@ -1359,7 +1837,11 @@ class EmployeeTransaction(models.Model):
             "description": self.description,
             "created_by": self.created_by.username,
             "created_at": self.created_at.strftime("%Y-%m-%d %H:%M"),
-            "is_paid": self.is_paid
+            "is_paid": self.is_paid,
+            "installments": self.installments,
+            "installment_amount": float(self.installment_amount) if self.installment_amount else None,
+            "remaining_installments": self.remaining_installments,
+            "first_deduction_date": self.first_deduction_date.strftime("%Y-%m-%d") if self.first_deduction_date else None,
         }
 
     class Meta:
@@ -1650,9 +2132,13 @@ class FactusCredential(models.Model):
 
     Puede haber varias filas (ej. una de Sandbox y otra de Producción); la
     marcada como activa (``is_active``) es la que usa ``core.services.factus``
-    en cada llamada. El ``save()`` garantiza que solo una quede activa a la vez.
+    en cada llamada. El ``save()`` garantiza que solo una quede activa a la vez
+    POR USO: una para facturación y otra para nómina electrónica. Son
+    independientes (la nómina nunca usa la credencial de facturación).
     """
     name = models.CharField(max_length=100, verbose_name='Nombre', help_text='Ej: Producción, Sandbox de pruebas')
+    purpose = models.CharField(max_length=10, choices=FACTUS_PURPOSE, default=FACTUS_PURPOSE[0][0], verbose_name='Uso',
+                               help_text='Cada uso tiene sus propias credenciales y su propia credencial activa.')
     environment = models.CharField(max_length=20, choices=FACTUS_ENVIRONMENT, default=FACTUS_ENVIRONMENT[1][0], verbose_name='Ambiente')
     api_url = models.URLField(max_length=200, verbose_name='URL de la API')
     client_id = models.CharField(max_length=100, verbose_name='Client ID')
@@ -1669,12 +2155,13 @@ class FactusCredential(models.Model):
         if self.is_active:
             # Garantiza que nunca haya dos credenciales activas a la vez: al
             # activar esta, se desactivan todas las demás del mismo tenant.
-            FactusCredential.objects.exclude(pk=self.pk).update(is_active=False)
+            FactusCredential.objects.exclude(pk=self.pk).filter(purpose=self.purpose).update(is_active=False)
         super().save(*args, **kwargs)
 
     def toJSON(self):
         item = model_to_dict(self, exclude=['client_secret', 'password'])
         item['environment'] = {'id': self.environment, 'name': self.get_environment_display()}
+        item['purpose'] = {'id': self.purpose, 'name': self.get_purpose_display()}
         item['creation_date'] = self.creation_date.strftime('%Y-%m-%d %H:%M') if self.creation_date else None
         return item
 

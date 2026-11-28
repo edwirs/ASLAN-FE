@@ -31,6 +31,7 @@
             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="restaurante" id="m1" {% if v.restaurante %}checked{% endif %}><label class="form-check-label" for="m1">Restaurante</label></div>
             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="facturacion_electronica" id="m2" {% if v.facturacion_electronica %}checked{% endif %}><label class="form-check-label" for="m2">Facturación electrónica</label></div>
             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="nomina" id="m3" {% if v.nomina %}checked{% endif %}><label class="form-check-label" for="m3">Nómina</label></div>
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="nomina_electronica" id="m4" {% if v.nomina_electronica %}checked{% endif %}><label class="form-check-label" for="m4">Nómina electrónica</label></div>
         </div>
         <div class="row g-2">
             <div class="col-12"><label class="form-label fw-semibold">Plan previsto</label><select class="form-select" name="plan"><option value="">Sin definir</option>{% for clave, nombre in planes %}<option value="{{ clave }}" {% if clave == v.plan %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>

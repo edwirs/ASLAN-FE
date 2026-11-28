@@ -1,0 +1,59 @@
+{% extends 'body.html' %}
+{% load static %}
+{% block assets %}
+    <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
+    <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
+    <script src="{% static 'payroll/js/common.js' %}?v=20261128h"></script>
+    <script src="{% static 'payroll/js/leaves.js' %}?v=20261128h"></script>
+{% endblock %}
+
+{% block content %}
+<div class="card card-outline card-info">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="fas fa-umbrella-beach"></i> Ausencias: vacaciones, licencias e incapacidades</h3>
+        <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a Nóminas</a>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info py-2 small"><i class="fas fa-info-circle"></i> Registre la ausencia <b>una sola vez con sus fechas</b>: al liquidar, los días se reparten solos entre las quincenas (o meses) que toca
+            y se pagan con el salario del empleado. La incapacidad común paga los 2 primeros días al 100 % y el resto al 66,67 %, aunque cruce de quincena.
+            Los días se cuentan en base comercial (30 al mes).</div>
+
+        {% if can_change %}
+        <div class="row g-2 align-items-end mb-2">
+            <div class="col-md-3"><label class="form-label fw-bold mb-1">Empleado</label>
+                <select class="form-select" id="lEmployee"><option value="">Seleccione...</option>{% for e in employees %}<option value="{{ e.pk }}">{{ e.names }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label fw-bold mb-1">Tipo</label>
+                <select class="form-select" id="lKind">{% for code, name in kinds %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-md-2"><label class="form-label fw-bold mb-1">Desde</label><input type="date" class="form-control" id="lStart"></div>
+            <div class="col-6 col-md-2"><label class="form-label fw-bold mb-1">Hasta</label><input type="date" class="form-control" id="lEnd"></div>
+            <div class="col-md-2"><button type="button" class="btn btn-primary w-100" id="btnAddLeave"><i class="fas fa-plus"></i> Registrar</button></div>
+            <div class="col-12"><input type="text" class="form-control" id="lNote" maxlength="150" placeholder="Observación (opcional), por ejemplo el número de la incapacidad"></div>
+            <div class="col-12"><div id="lPreview" class="small"></div></div>
+        </div>
+        <hr>
+        {% endif %}
+
+        <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle">
+            <thead class="table-light"><tr><th>Empleado</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th class="text-center">Días</th><th>Observación</th><th>Liquidaciones cerradas</th><th style="width:60px"></th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+                <tr>
+                    <td><b>{{ r.leave.employee.names }}</b></td>
+                    <td>{{ r.leave.get_kind_display }}</td>
+                    <td>{{ r.leave.start_date|date:"d/m/Y" }}</td>
+                    <td>{{ r.leave.end_date|date:"d/m/Y" }}</td>
+                    <td class="text-center">{{ r.days }}</td>
+                    <td class="small">{{ r.leave.note|default:"—" }}</td>
+                    <td class="small">{% if r.closed %}<span class="badge bg-success">{{ r.closed|length }}</span> {{ r.closed|join:", " }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                    <td class="text-center">{% if can_change %}<button type="button" class="btn btn-sm btn-danger btn-action" data-delete="{{ r.leave.pk }}" data-bs-toggle="tooltip" title="Eliminar la ausencia"><i class="fas fa-trash"></i></button>{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-3">Aún no hay ausencias registradas.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

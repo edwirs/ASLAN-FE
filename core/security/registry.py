@@ -147,7 +147,17 @@ PERMISSIONS = {
         ('pay_employee_transaction', 'Pagar transacciones de empleados'),
         ('report_employee_transaction', 'Ver reporte de transacciones de empleados'),
     ],
-    'pos.Payroll': crud('payroll', 'nóminas', ('view', 'add')),
+    'pos.Payroll': crud('payroll', 'nóminas', ('view', 'add', 'change', 'delete')) + [
+        ('close_payroll', 'Liquidar (cerrar) y reabrir liquidaciones de nómina'),
+        ('print_payroll', 'Imprimir los desprendibles de pago'),
+        ('benefits_payroll', 'Liquidar prima, cesantías, intereses, vacaciones y contratos (retiros)'),
+        ('settings_payroll', 'Configurar la nómina (periodicidad, aportes y parámetros legales del año)'),
+    ],
+    'pos.ElectronicPayroll': crud('electronicpayroll', 'nóminas electrónicas') + [
+        ('send_electronicpayroll', 'Enviar nóminas electrónicas a la DIAN (por Factus)'),
+        ('adjust_electronicpayroll', 'Eliminar nóminas electrónicas validadas (nota de ajuste)'),
+        ('download_electronicpayroll', 'Descargar el PDF y el XML de nóminas electrónicas'),
+    ],
 
     # Configuraciones
     'pos.Company': [
@@ -256,8 +266,11 @@ MENU = (
              crud_q('pos', 'employee_transaction') + q('pos', 'approve_employee_transaction',
                                                        'pay_employee_transaction',
                                                        'report_employee_transaction')),
+        # Un solo módulo: la liquidación local y (si la empresa tiene nómina electrónica) el envío a la DIAN.
         Item('payroll', 'Nóminas', 'payroll_list', 'pos.view_payroll',
-             crud_q('pos', 'payroll', ('view', 'add'))),
+             crud_q('pos', 'payroll', ('view', 'add', 'change', 'delete')) + q('pos', 'close_payroll', 'print_payroll', 'settings_payroll', 'benefits_payroll')
+             + crud_q('pos', 'electronicpayroll')
+             + q('pos', 'send_electronicpayroll', 'adjust_electronicpayroll', 'download_electronicpayroll')),
     )),
     Section('Reportes', 'fas fa-chart-pie', (
         Item('report_sales', 'Totales', 'sale_report', 'pos.report_sales_menu',

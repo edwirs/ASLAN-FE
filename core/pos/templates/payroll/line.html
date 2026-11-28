@@ -1,0 +1,123 @@
+{% extends 'body.html' %}
+{% load static humanize %}
+{% block assets %}
+    <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
+    <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
+    <script>
+        const CATALOG = {{ catalog_json|safe }};
+        const CONCEPTS = {{ concepts_json|safe }};
+        const HOUR_PERCENT = {{ hour_percent_json|safe }};
+        const MAX_DAYS = {{ max_days }};
+    </script>
+    <script src="{% static 'payroll/js/common.js' %}?v=20261128e"></script>
+    <script src="{% static 'payroll/js/line.js' %}?v=20261128c"></script>
+{% endblock %}
+
+{% block content %}
+<div class="card card-outline card-info">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="fas fa-user-tag"></i> {{ line.employee.names }} · {{ run.label }}</h3>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a la liquidación</a>
+            {% if can_print %}<a href="{% url 'payroll_slip' 'line' line.pk %}" target="_blank" class="btn btn-outline-secondary"><i class="fas fa-print"></i> Desprendible</a>{% endif %}
+            {% if can_change %}<button type="button" class="btn btn-outline-primary" id="btnRecalc"><i class="fas fa-calculator"></i> Recalcular</button>{% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        {% if not line.is_editable %}<div class="alert alert-secondary py-2"><i class="fas fa-lock"></i> La liquidación está cerrada: para modificarla, reábrala.</div>{% endif %}
+        {% for n in notices %}
+            <div class="alert alert-{% if n.level == 'warning' %}warning{% else %}info{% endif %} py-2 mb-2 small"><i class="fas fa-{% if n.level == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ n.text }}</div>
+        {% endfor %}
+        {% if is_last_ss %}
+            <div class="alert alert-info py-2 mb-2 small"><i class="fas fa-info-circle"></i>
+                {% if line.period_type == 'Q1' %}Esta empresa descuenta la seguridad social en la segunda quincena: aquí salud y pensión quedan en cero.
+                {% else %}Esta empresa descuenta la seguridad social en la segunda quincena: salud y pensión se calculan sobre todo el mes (las dos quincenas).{% endif %}</div>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-md-4"><label class="form-label fw-bold">Empleado</label>
+                <div>{{ line.employee.names }}<br><small class="text-muted">{{ line.employee.dni }} · salario base ${{ line.employee.base_salary|floatformat:0|intcomma }}{% if line.employee.non_salary_amount %} + no salarial ${{ line.employee.non_salary_amount|floatformat:0|intcomma }}{% endif %}</small></div></div>
+            <div class="col-6 col-md-2"><label class="form-label fw-bold">Días del periodo</label>
+                <input type="number" class="form-control" id="lDays" min="1" max="{{ max_days }}" value="{{ line.days_worked }}" {% if not can_change %}disabled{% endif %}></div>
+            {% if can_change %}<div class="col-6 col-md-3 d-flex align-items-end"><button type="button" class="btn btn-primary w-100" id="btnSaveDays"><i class="fas fa-save"></i> Guardar días</button></div>{% endif %}
+            <div class="col-12 col-md-3"><label class="form-label fw-bold">IBC del periodo</label><div class="fs-5">${{ line.ibc|floatformat:0|intcomma }}</div></div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle text-success"></i> Devengados</h5>
+                    {% if can_change %}<button type="button" class="btn btn-sm btn-success" data-add="accrual"><i class="fas fa-plus"></i> Agregar</button>{% endif %}
+                </div>
+                <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle">
+                    <thead><tr><th>Concepto</th><th class="text-end">Valor</th><th style="width:90px"></th></tr></thead>
+                    <tbody>
+                    {% for c in accruals %}
+                        <tr>
+                            <td>{{ c.label }}{% if c.type and c.type != c.label %} <span class="text-muted">· {{ c.type }}</span>{% endif %}
+                                {% if c.quantity %}<small class="text-muted"> · {{ c.quantity|floatformat:"-2" }}{% if c.code == 'hora' %} h{% elif c.code == 'prim' or c.code == 'vaca' or c.code == 'lice' or c.code == 'inca' %} días{% endif %}</small>{% endif %}
+                                {% if c.description %}<small class="text-muted"> · {{ c.description }}</small>{% endif %}
+                                {% if c.is_auto %}<span class="badge bg-info ms-1">auto</span>{% endif %}{% if c.from_leave %}<span class="badge bg-secondary ms-1" data-bs-toggle="tooltip" title="Viene de una ausencia con fechas">ausencia</span>{% endif %}{% if c.from_benefit %}<span class="badge bg-primary ms-1" data-bs-toggle="tooltip" title="Viene de la liquidación de una prestación social">prestación</span>{% endif %}</td>
+                            <td class="text-end">${{ c.amount|floatformat:0|intcomma }}</td>
+                            <td class="text-center">
+                                {% if can_change and not c.is_auto and not c.from_leave and not c.from_benefit %}
+                                    <button type="button" class="btn btn-sm btn-warning btn-action" data-edit="{{ c.id }}" data-bs-toggle="tooltip" title="Editar el concepto"><i class="fas fa-edit"></i></button>
+                                    <button type="button" class="btn btn-sm btn-danger btn-action" data-delete="{{ c.id }}" data-bs-toggle="tooltip" title="Quitar el concepto"><i class="fas fa-trash"></i></button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr class="table-light"><th>Total devengado</th><th class="text-end">${{ line.total_earned|floatformat:0|intcomma }}</th><th></th></tr></tfoot>
+                </table>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="mb-0"><i class="fas fa-minus-circle text-danger"></i> Deducciones</h5>
+                    {% if can_change %}<button type="button" class="btn btn-sm btn-danger" data-add="deduction"><i class="fas fa-plus"></i> Agregar</button>{% endif %}
+                </div>
+                <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle">
+                    <thead><tr><th>Concepto</th><th class="text-end">Valor</th><th style="width:90px"></th></tr></thead>
+                    <tbody>
+                    {% for c in deductions %}
+                        <tr>
+                            <td>{{ c.label }}{% if c.type and c.type != c.label %} <span class="text-muted">· {{ c.type }}</span>{% endif %}
+                                {% if c.percentage %}<small class="text-muted"> · {{ c.percentage|floatformat:"-2" }} %</small>{% endif %}
+                                {% if c.description %}<small class="text-muted"> · {{ c.description }}</small>{% endif %}
+                                {% if c.is_auto %}<span class="badge bg-info ms-1">auto</span>{% endif %}{% if c.from_leave %}<span class="badge bg-secondary ms-1" data-bs-toggle="tooltip" title="Viene de una ausencia con fechas">ausencia</span>{% endif %}{% if c.from_benefit %}<span class="badge bg-primary ms-1" data-bs-toggle="tooltip" title="Viene de la liquidación de una prestación social">prestación</span>{% endif %}</td>
+                            <td class="text-end">${{ c.amount|floatformat:0|intcomma }}</td>
+                            <td class="text-center">
+                                {% if can_change and not c.is_auto and not c.from_leave and not c.from_benefit %}
+                                    <button type="button" class="btn btn-sm btn-warning btn-action" data-edit="{{ c.id }}" data-bs-toggle="tooltip" title="Editar el concepto"><i class="fas fa-edit"></i></button>
+                                    <button type="button" class="btn btn-sm btn-danger btn-action" data-delete="{{ c.id }}" data-bs-toggle="tooltip" title="Quitar el concepto"><i class="fas fa-trash"></i></button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr class="table-light"><th>Total deducciones</th><th class="text-end">${{ deductions_total|floatformat:0|intcomma }}</th><th></th></tr></tfoot>
+                </table>
+                </div>
+                <div class="alert alert-success d-flex justify-content-between align-items-center mb-0">
+                    <b>Neto a pagar</b><span class="fs-4 fw-bold">${{ line.total_payable|floatformat:0|intcomma }}</span>
+                </div>
+            </div>
+        </div>
+        <p class="text-muted small mt-3 mb-0"><i class="fas fa-info-circle"></i>
+            Parámetros {{ params.year }} ({{ params.source }}): salario mínimo ${{ params.minimum_wage|floatformat:0|intcomma }}, auxilio de transporte ${{ params.transport_allowance|floatformat:0|intcomma }},
+            {{ params.monthly_hours|floatformat:"-2" }} horas al mes. Los conceptos «auto» se recalculan solos; los demás pueden corregirse.</p>
+
+        <details class="mt-3">
+            <summary class="fw-bold"><i class="fas fa-building"></i> Costo para la empresa por este empleado: aportes ${{ costs.total_contributions|floatformat:0|intcomma }} + provisiones ${{ costs.total_provisions|floatformat:0|intcomma }}</summary>
+            <div class="row g-3 mt-1">
+                <div class="col-md-6"><table class="table table-sm table-bordered"><tbody>{% for label, value in costs.contributions %}<tr><td>{{ label }}</td><td class="text-end">${{ value|floatformat:0|intcomma }}</td></tr>{% endfor %}</tbody></table></div>
+                <div class="col-md-6"><table class="table table-sm table-bordered"><tbody>{% for label, value in costs.provisions %}<tr><td>{{ label }}</td><td class="text-end">${{ value|floatformat:0|intcomma }}</td></tr>{% endfor %}</tbody></table></div>
+            </div>
+        </details>
+    </div>
+</div>
+{% if can_change %}{% include 'payroll/_concept_modal.html' %}{% endif %}
+{% endblock %}

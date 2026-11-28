@@ -1,0 +1,60 @@
+{% extends 'body.html' %}
+{% load static humanize %}
+{% block assets %}
+    <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
+    <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
+    <script src="{% static 'payroll/js/common.js' %}?v=20261128i"></script>
+    <script src="{% static 'payroll/js/settlement.js' %}?v=20261128i"></script>
+{% endblock %}
+
+{% block content %}
+<div class="card card-outline card-info">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="fas fa-file-signature"></i> Liquidación de contrato · {{ employee.names }}</h3>
+        <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a Nóminas</a>
+    </div>
+    <div class="card-body">
+        {% if error %}
+            <div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> {{ error }}
+                <div class="mt-2"><a class="btn btn-sm btn-primary" href="{% url 'employee_update' employee.pk %}">Abrir la ficha del empleado</a></div></div>
+        {% else %}
+        <div class="row g-3 mb-3">
+            <div class="col-md-4"><div class="border rounded p-2 h-100"><div class="text-muted small">Empleado</div><div class="fw-bold">{{ employee.names }}</div><div class="small text-muted">{{ employee.dni }}</div></div></div>
+            <div class="col-md-4"><div class="border rounded p-2 h-100"><div class="text-muted small">Ingreso</div><div class="fw-bold">{{ employee.start_date|date:"d/m/Y" }}</div></div></div>
+            <div class="col-md-4"><div class="border rounded p-2 h-100 bg-light"><div class="text-muted small">Fecha de retiro</div><div class="fw-bold">{{ preview.retire|date:"d/m/Y" }}</div></div></div>
+        </div>
+
+        <div class="alert alert-info py-2 small"><i class="fas fa-info-circle"></i> Estos valores se pagan <b>junto con el último sueldo</b> en la liquidación del periodo del retiro. Corrija los días o el valor si hace falta.
+            {% for n in preview.notes %}<br>• {{ n }}{% endfor %}</div>
+
+        <div class="table-responsive">
+        <table class="table table-bordered align-middle" id="tblSettlement">
+            <thead class="table-light"><tr><th>Concepto</th><th class="text-center" style="width:120px">Días</th><th class="text-end">Base</th><th class="text-end" style="width:200px">Valor</th><th>Estado</th></tr></thead>
+            <tbody>
+            {% for r in preview.rows %}
+                <tr data-kind="{{ r.kind }}">
+                    <td>{{ r.label }}{% if not r.eligible %} <span class="badge bg-secondary">no aplica</span>{% endif %}
+                        {% if r.kind != 'vacaciones' and r.kind != 'intereses' %}<div class="small text-muted">salario ${{ r.detail.0|floatformat:0|intcomma }} + variable ${{ r.detail.1|floatformat:0|intcomma }} + auxilio ${{ r.detail.2|floatformat:0|intcomma }}</div>{% endif %}</td>
+                    <td><input type="number" class="form-control form-control-sm text-center s-days" min="0" step="1" value="{{ r.days|stringformat:'.0f' }}" {% if r.kind == 'intereses' or not can_change %}readonly{% endif %}></td>
+                    <td class="text-end">${{ r.base|floatformat:0|intcomma }}</td>
+                    <td><div class="input-group input-group-sm"><span class="input-group-text">$</span><input type="number" class="form-control text-end s-amount" min="0" step="1000" value="{{ r.amount|stringformat:'.2f' }}" {% if not can_change %}readonly{% endif %}></div></td>
+                    <td class="small">{% if r.existing %}{% if r.existing.state == 'paid' %}<span class="badge bg-success">Pagada</span>{% elif r.existing.state == 'draft' %}<span class="badge bg-warning text-dark">En la liquidación</span>{% else %}<span class="badge bg-secondary">Calculada</span>{% endif %}{% else %}—{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr class="table-light"><th colspan="3" class="text-end">Total prestaciones</th><th class="text-end" id="sTotal">$0</th><th></th></tr></tfoot>
+        </table>
+        </div>
+
+        {% if can_change %}
+        <div class="row g-2 align-items-end mt-2">
+            <div class="col-md-5"><label class="form-label fw-bold mb-1">Aplicar a la liquidación</label>
+                <select class="form-select" id="sRun">{% for r in runs %}<option value="{{ r.run.pk }}" {% if r.contains_retire %}selected{% endif %}>{{ r.run.label }}{% if r.contains_retire %} (incluye el retiro){% endif %}</option>{% empty %}<option value="">No hay liquidaciones en borrador con este empleado</option>{% endfor %}</select></div>
+            <div class="col-auto"><button type="button" class="btn btn-success" id="btnSettle" {% if not runs %}disabled{% endif %}><i class="fas fa-check"></i> Aplicar la liquidación de contrato</button></div>
+            {% if not runs %}<div class="col-12 small text-danger">Cree primero la liquidación del periodo del retiro (con el empleado dentro).</div>{% endif %}
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

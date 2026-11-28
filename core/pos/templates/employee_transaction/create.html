@@ -10,7 +10,7 @@
     <script src="{% static 'lib/tempusdominus-bootstrap-4.5.37.0/js/tempusdominus-bootstrap.js' %}"></script>
     <link rel="stylesheet" href="{% static 'lib/tempusdominus-bootstrap-4.5.37.0/css/tempusdominus-bootstrap.css' %}"/>
     <script>var initial_products = {{ details_json|safe }};</script>
-    <script src="{% static 'employee_transaction/js/form.js' %}"></script>
+    <script src="{% static 'employee_transaction/js/form.js' %}?v=20261128"></script>
 {% endblock %}
 
 {% block form_fields %}
@@ -44,6 +44,23 @@
     <div class="col-md-12">
         <label class="form-label fw-bold">{{ form.description.label }}</label>
         {{ form.description }}
+    </div>
+
+    <!-- CUOTAS -->
+    <div class="col-12">
+        <div class="border rounded p-3 bg-light" id="boxInstallments" data-period="{{ period_word }}">
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="useInstallments" {% if form.installment_amount.value %}checked{% endif %}>
+                <label class="form-check-label fw-bold" for="useInstallments"><i class="fas fa-calendar-check text-primary"></i> Descontar en cuotas por nómina</label>
+            </div>
+            <div class="small text-muted mb-2">Sin cuotas, la nómina propone descontar todo el saldo de una vez. Con cuotas, descuenta solo la cuota en cada <b>{{ period_word }}</b> de nómina hasta pagarlo.</div>
+            <div class="row g-2" id="rowInstallments" style="display:none">
+                <div class="col-md-3"><label class="form-label fw-bold">Número de cuotas</label>{{ form.installments }}</div>
+                <div class="col-md-3"><label class="form-label fw-bold">o valor de la cuota</label>{{ form.installment_amount }}</div>
+                <div class="col-md-3"><label class="form-label fw-bold">Primera cuota desde <small class="text-muted fw-normal">(opcional)</small></label>{{ form.first_deduction_date }}</div>
+                <div class="col-md-3 d-flex align-items-end"><div class="small" id="installmentPreview"></div></div>
+            </div>
+        </div>
     </div>
 </div>
 

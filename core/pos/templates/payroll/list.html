@@ -1,18 +1,157 @@
 {% extends 'list.html' %}
 {% load static %}
 {% block assets_list %}
-    <script src="{% static 'payroll/js/list.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
+    <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
+    <script>
+        const ELECTRONIC_PAYROLL = {{ electronic_payroll|yesno:"true,false" }};
+        const CAN_DELETE = {{ can_delete|yesno:"true,false" }}, CAN_REOPEN = {{ can_reopen|yesno:"true,false" }};
+        const PERIOD_END = {{ period_ends_json|safe }};
+        const SUGGESTED = {year: {{ run_year }}, month: {{ run_month }}, type: "{{ run_type }}"};
+        const EXISTING_PERIODS = {{ existing_periods_json|safe }};
+    </script>
+    <script src="{% static 'payroll/js/common.js' %}?v=20261128g"></script>
+    {% if electronic_payroll %}
+    <script>
+        const EPAYROLL_URL = "{{ epayroll_url }}", EPAYROLL_YEAR = {{ epayroll_year }}, EPAYROLL_MONTH = {{ epayroll_month }};
+    </script>
+    <script src="{% static 'electronic_payroll/js/list.js' %}?v=20261128d"></script>
+    {% endif %}
+    <script src="{% static 'payroll/js/list.js' %}?v=20261128d"></script>
 {% endblock %}
 
-{% block columns %}
-    <th>Periodo</th>
-    <th>Tipo</th>
-    <th>Empleados</th>
-    <th>Total devengado</th>
-    <th>Total a pagar</th>
-    <th>Acciones</th>
-{% endblock %}
+{% block javascript_list %}{% endblock %}
 
-{% block javascript_list %}
+{# Un solo módulo: la liquidación y, si la empresa tiene nómina electrónica, el envío a la DIAN en una pestaña aparte. #}
+{% block content %}
+    <div class="card card-outline card-info">
+        <div class="card-header">
+            <h3 class="card-title mb-0" style="font-size: 30px;"><i class="fa-solid fa-magnifying-glass" style="font-size: 30px;"></i> {{ title }}</h3>
+            <div style="float: right;">
+                {% if can_add %}
+                <button type="button" class="btn btn-primary" id="btnNewRun"><i class="fa-solid fa-plus"></i> Liquidar nómina</button>
+                {% endif %}
+                <a href="{% url 'payroll_leaves' %}" class="btn btn-outline-secondary"><i class="fas fa-umbrella-beach"></i> Ausencias</a>
+                <a href="{% url 'payroll_benefits' %}" class="btn btn-outline-secondary"><i class="fas fa-gift"></i> Prestaciones</a>
+                {% if can_settings %}
+                <button type="button" class="btn btn-outline-secondary" id="btnSettings"><i class="fas fa-sliders-h"></i> Configuración</button>
+                {% endif %}
+                <a href="." class="btn btn-success"><i class="fas fa-sync-alt"></i> Actualizar</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="container-fluid">
+                <div class="alert alert-light border py-2 small d-flex flex-wrap gap-3 align-items-center">
+                    <span><i class="fas fa-calendar-alt text-primary"></i> Nómina <b>{{ setting.get_frequency_display|lower }}</b></span>
+                    {% if setting.frequency == 'Q' %}<span><i class="fas fa-heartbeat text-danger"></i> Aportes del empleado: <b>{% if setting.social_security_mode == 'each' %}en cada quincena{% else %}en la segunda quincena{% endif %}</b></span>{% endif %}
+                    <span><i class="fas fa-hard-hat text-warning"></i> ARL clase <b>{{ setting.arl_risk_class }}</b></span>
+                    {% if can_settings %}<a href="#" id="lnkSettings" class="ms-auto">Cambiar</a>{% endif %}
+                </div>
 
+                {% if electronic_payroll %}
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tab-local" data-bs-toggle="tab" data-bs-target="#pane-local" type="button" role="tab">
+                            <i class="fas fa-calculator"></i> Liquidaciones
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-dian" data-bs-toggle="tab" data-bs-target="#pane-dian" type="button" role="tab">
+                            <i class="fas fa-paper-plane"></i> Envío a la DIAN
+                        </button>
+                    </li>
+                </ul>
+                {% endif %}
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="pane-local" role="tabpanel">
+                        <table style="width:100%;" class="table table-bordered" id="data">
+                            <thead>
+                                <tr>
+                                    <th>Periodo</th>
+                                    <th>Estado</th>
+                                    <th>Empleados</th>
+                                    <th>Total devengado</th>
+                                    <th>Total a pagar</th>
+                                    <th>Fecha de pago</th>
+                                    {% if electronic_payroll %}<th>DIAN</th>{% endif %}
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    {% if electronic_payroll %}
+                    <div class="tab-pane fade" id="pane-dian" role="tabpanel">
+                        {% include 'electronic_payroll/_panel.html' %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if can_add %}
+    <div class="modal fade" id="modalRun" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-calculator"></i> Liquidar nómina</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <p class="text-muted small">Se crea un borrador con todos los empleados vinculados en el periodo, con sus días, sueldo, auxilio de transporte y aportes calculados. Después se registran las novedades de cada uno y se liquida (cierra).</p>
+                <div class="row g-2">
+                    <div class="col-6"><label class="form-label fw-bold">Mes</label>
+                        <select class="form-select" id="runMonth">{% for n, name in run_months %}<option value="{{ n }}">{{ name }}</option>{% endfor %}</select></div>
+                    <div class="col-6"><label class="form-label fw-bold">Año</label>
+                        <select class="form-select" id="runYear">{% for y in run_years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></div>
+                    <div class="col-12"><label class="form-label fw-bold">Periodo</label>
+                        <select class="form-select" id="runType">{% for code, name in period_options %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+                    <div class="col-12"><label class="form-label fw-bold">Fecha de pago</label>
+                        <input type="date" class="form-control" id="runPayment"></div>
+                    <div class="col-12"><div id="runWarning" class="alert alert-danger py-2 mb-0 d-none"></div></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btnCreateRun"><i class="fas fa-check"></i> Crear liquidación</button>
+            </div>
+        </div></div>
+    </div>
+    {% endif %}
+
+    {% if can_settings %}
+    <div class="modal fade" id="modalSettings" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-sliders-h"></i> Configuración de la nómina</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <h6 class="fw-bold text-primary">Cómo liquida esta empresa</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6"><label class="form-label fw-bold">Periodicidad</label>
+                        <select class="form-select" id="setFrequency">{% for code, name in frequencies %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+                    <div class="col-md-6" id="boxSsMode"><label class="form-label fw-bold">Seguridad social del empleado</label>
+                        <select class="form-select" id="setSsMode">{% for code, name in ss_modes %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+                    <div class="col-md-6"><label class="form-label fw-bold">Clase de riesgo ARL</label>
+                        <select class="form-select" id="setArl">{% for code, name in arl_classes %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="setExonerated">
+                            <label class="form-check-label" for="setExonerated">Exonerada de salud, SENA e ICBF</label></div>
+                    </div>
+                    <div class="form-text">La exoneración (art. 114-1 del Estatuto Tributario) aplica a personas jurídicas y a naturales con 2 o más trabajadores, por empleados que ganen menos de 10 salarios mínimos. Solo afecta el <b>costo para la empresa</b> que se muestra en cada liquidación.</div>
+                </div>
+                <hr>
+                <h6 class="fw-bold text-primary">Valores legales del año <select id="paramYear" class="form-select form-select-sm d-inline-block w-auto ms-2">{% for y in run_years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></h6>
+                <div class="alert alert-warning py-2 small" id="paramsSource"></div>
+                <div class="row g-2">
+                    <div class="col-md-4"><label class="form-label fw-bold">Salario mínimo mensual</label><input type="number" class="form-control" id="paramWage" min="0" step="0.01"></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Auxilio de transporte</label><input type="number" class="form-control" id="paramTransport" min="0" step="0.01"></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Horas laborales al mes</label><input type="number" class="form-control" id="paramHours" min="1" step="0.01"></div>
+                    <div class="form-text">Horas: 220 con jornada de 44 h semanales (baja a 42 h desde julio de 2026). Al guardar se recalculan las liquidaciones en borrador de ese año.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btnSaveSettings"><i class="fas fa-save"></i> Guardar</button>
+            </div>
+        </div></div>
+    </div>
+    {% endif %}
 {% endblock %}

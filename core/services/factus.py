@@ -25,20 +25,27 @@ class FactusConfigError(Exception):
     pass
 
 
-def _get_active_config():
-    """Retorna la credencial de Factus activa del tenant actual.
+PURPOSE_LABEL = {"invoice": "facturación electrónica", "payroll": "nómina electrónica"}
+
+
+def _get_active_config(purpose="invoice"):
+    """Retorna la credencial de Factus activa del tenant actual para ese uso.
 
     ``FactusCredential`` vive en una app de TENANT_APPS, así que esta consulta
     ya queda aislada al esquema del tenant en curso sin necesidad de filtrar
     explícitamente por empresa/cliente.
+
+    ``purpose`` es ``"invoice"`` (facturación) o ``"payroll"`` (nómina electrónica). Son credenciales INDEPENDIENTES: una
+    empresa puede tener solo facturación, solo nómina o las dos, y cada uso solo mira las suyas (nunca se presta la
+    credencial de uno al otro).
     """
     from core.pos.models import FactusCredential
 
-    config = FactusCredential.objects.filter(is_active=True).first()
+    config = FactusCredential.objects.filter(is_active=True, purpose=purpose).first()
     if not config:
         raise FactusConfigError(
-            "No hay credenciales de Factus configuradas para esta empresa. "
-            "Configure una en Configuraciones > Credenciales Factus."
+            "No hay credenciales de Factus activas para %s en esta empresa. "
+            "Configure y active una en Configuraciones > Credenciales Factus." % PURPOSE_LABEL.get(purpose, purpose)
         )
     return config
 
@@ -105,10 +112,10 @@ def get_token(config):
     return token
 
 
-def get_numbering_ranges():
+def get_numbering_ranges(purpose="invoice"):
     """Consulta los rangos de numeración activos disponibles en Factus."""
     try:
-        config = _get_active_config()
+        config = _get_active_config(purpose)
         response = requests.get(
             f"{config.api_url}/v2/numbering-ranges",
             headers={"Authorization": f"Bearer {get_token(config)}", "Accept": "application/json"},
@@ -736,3 +743,148 @@ def create_tacit_acceptance(number, person):
     except (requests.RequestException, KeyError) as exc:
         logger.exception("No fue posible registrar la aceptación tácita de la factura %s", number)
         return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
+# ------------------------------------------------------------------------------------------------
+# Nómina electrónica (Factus v2): https://developers.factus.com.co/nomina/crear-y-validar/
+# ------------------------------------------------------------------------------------------------
+PAYROLL_PURPOSE = "payroll"
+
+
+def payroll_environment():
+    """Ambiente al que se envía la nómina: ``{'name', 'is_production', 'credential'}`` o ``{'error': ...}`` si no hay credencial activa."""
+    try:
+        config = _get_active_config(PAYROLL_PURPOSE)
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    return {"name": config.get_environment_display(), "is_production": config.environment == "production", "credential": config.name}
+
+
+def get_payroll_numbering_range(adjustment=False):
+    """Rango de numeración de nómina (documento 26) o de nota de ajuste de nómina (documento 27), o ``{"error": ...}``.
+
+    Como el nombre con que Factus lista estos rangos puede variar, se reconocen por contener «nomina» (y «ajuste» solo si
+    es el de la nota de ajuste). Si no se encuentra ninguno, quien llama puede omitir el rango: Factus usa el único activo.
+    """
+    response = get_numbering_ranges(PAYROLL_PURPOSE)
+    if "error" in response:
+        return response
+    data = response.get("data")
+    ranges = data if isinstance(data, list) else ((data or {}).get("data") or [])
+    candidates = []
+    for item in ranges:
+        name = _plain(item.get("document"))
+        if "nomina" not in name or not item.get("is_active") or item.get("deleted_at") or item.get("is_expired"):
+            continue
+        if ("ajuste" in name) == bool(adjustment):
+            candidates.append(item)
+    if not candidates:
+        return {"error": "No hay un rango de numeración activo de %s en Factus." % ("nota de ajuste de nómina" if adjustment else "nómina electrónica")}
+    return candidates[0]
+
+
+def _payroll_request(method, path, **kwargs):
+    """Llamada autenticada a la API de nómina. Devuelve ``(response, config)`` o lanza ``FactusConfigError``/``requests`` errors."""
+    config = _get_active_config(PAYROLL_PURPOSE)
+    headers = {"Authorization": f"Bearer {get_token(config)}", "Accept": "application/json"}
+    if method in ("POST", "PUT"):
+        headers["Content-Type"] = "application/json"
+    return requests.request(method, f"{config.api_url}{path}", headers=headers, timeout=REQUEST_TIMEOUT, **kwargs)
+
+
+def _payroll_body(response, message):
+    """Interpreta la respuesta de una operación de nómina: ``{"data": ...}`` si salió bien o ``{"error", "detail"}``."""
+    try:
+        body = response.json()
+    except ValueError:
+        body = response.text
+    if not response.ok or not isinstance(body, dict) or body.get("status") == "Validation error":
+        return _error_response(response, body, message=message)
+    return body
+
+
+def create_payroll(payload):
+    """Crea y valida una nómina electrónica (``POST /v2/payrolls``). ``payload`` lo arma ``payroll_electronic.build_payload``."""
+    try:
+        response = _payroll_request("POST", "/v2/payrolls", json=payload)
+        return _payroll_body(response, "Factus rechazó la nómina electrónica")
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except (requests.RequestException, KeyError) as exc:
+        logger.exception("No fue posible enviar la nómina %s a Factus", payload.get("reference_code"))
+        return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
+def delete_payroll(reference_code):
+    """Elimina una nómina que la DIAN NO validó (``DELETE /v2/payrolls/reference/:reference_code``)."""
+    try:
+        response = _payroll_request("DELETE", f"/v2/payrolls/reference/{reference_code}")
+        if response.status_code == 404:
+            return {"data": {"message": "La nómina ya no existe en Factus"}}
+        return _payroll_body(response, "Factus no pudo eliminar la nómina") if response.content else {"data": {}}
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except (requests.RequestException, KeyError) as exc:
+        logger.exception("No fue posible eliminar la nómina %s en Factus", reference_code)
+        return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
+def download_payroll_file(number, kind="pdf"):
+    """PDF o XML de una nómina validada. Factus lo entrega en Base64 (``pdf_base_64_encoded`` / ``xml_base_64_encoded``).
+
+    Devuelve los bytes del archivo o ``{"error": ...}``.
+    """
+    key = "pdf_base_64_encoded" if kind == "pdf" else "xml_base_64_encoded"
+    try:
+        response = _payroll_request("GET", f"/v2/payrolls/{number}/download-{kind}")
+        if not response.ok:
+            return _error_response(response, message=f"No fue posible descargar el {kind.upper()} de la nómina")
+        body = response.json()
+        encoded = (body.get("data", body) or {}).get(key)
+        if not encoded:
+            return {"error": f"Factus no devolvió el {kind.upper()} de la nómina"}
+        return base64.b64decode(encoded)
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except (requests.RequestException, ValueError, KeyError, AttributeError) as exc:
+        logger.exception("No fue posible descargar el %s de la nómina %s desde Factus", kind, number)
+        return {"error": f"No fue posible descargar el {kind.upper()}", "detail": str(exc)}
+
+
+def create_adjustment_payroll(payroll_number, reference_code, numbering_range_id=None):
+    """Nota de ajuste de nómina (eliminación) de una nómina ya validada (``POST /v2/adjustment-payrolls``)."""
+    payload = {"payroll_number": payroll_number, "reference_code": reference_code}
+    if numbering_range_id:
+        payload["numbering_range_id"] = numbering_range_id
+    try:
+        response = _payroll_request("POST", "/v2/adjustment-payrolls", json=payload)
+        return _payroll_body(response, "Factus rechazó la nota de ajuste de la nómina")
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except (requests.RequestException, KeyError) as exc:
+        logger.exception("No fue posible enviar la nota de ajuste de la nómina %s a Factus", payroll_number)
+        return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
+def format_factus_detail(detail):
+    """Texto legible (una línea por problema) del ``detail`` de un error de Factus, para mostrarlo al usuario."""
+    if not detail:
+        return ""
+    if isinstance(detail, str):
+        return detail
+    lines = []
+
+    def walk(value, prefix=""):
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if key in ("status",):
+                    continue
+                walk(inner, f"{prefix}{key}: " if key not in ("data", "errors", "message") else prefix)
+        elif isinstance(value, (list, tuple)):
+            for inner in value:
+                walk(inner, prefix)
+        elif value not in (None, ""):
+            lines.append(f"{prefix}{value}")
+
+    walk(detail)
+    return "\n".join(dict.fromkeys(lines))

@@ -1,0 +1,102 @@
+{% extends 'body.html' %}
+{% load static humanize %}
+{% block assets %}
+    <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
+    <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
+    <script>const DEFAULT_KEYS = {{ default_keys_json|safe }}, RUN_ID = {{ run.pk }};</script>
+    <script src="{% static 'payroll/js/common.js' %}?v=20261128i"></script>
+    <script src="{% static 'payroll/js/grid.js' %}?v=20261128i"></script>
+    <style>
+        .grid-wrap { overflow: auto; max-height: 68vh; border: 1px solid #dee2e6; border-radius: 4px; }
+        table.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+        table.grid th, table.grid td { border-right: 1px solid #e3e6ea; border-bottom: 1px solid #e3e6ea; padding: 2px 4px; white-space: nowrap; background: #fff; }
+        table.grid thead th { position: sticky; top: 0; z-index: 3; background: #f4f6f9; font-size: 12px; text-align: center; vertical-align: bottom; }
+        table.grid .sticky-name { position: sticky; left: 0; z-index: 2; min-width: 190px; box-shadow: 1px 0 0 #dee2e6; }
+        table.grid thead .sticky-name { z-index: 4; }
+        table.grid td.gcell { padding: 0; min-width: 92px; }
+        table.grid td.gcell input { width: 92px; border: 0; background: transparent; text-align: right; padding: 4px 6px; height: 30px; }
+        table.grid td.gcell input:focus { outline: 2px solid #0d6efd; background: #eef5ff; }
+        table.grid td.gcell.saved { background: #d1e7dd; transition: background .8s; }
+        table.grid td.gcell.error { background: #f8d7da; }
+        table.grid td.ro { text-align: right; color: #6c757d; background: #f8f9fa; padding: 4px 8px; }
+        table.grid tfoot td { position: sticky; bottom: 0; background: #f4f6f9; font-weight: 600; text-align: right; }
+        .col-hidden { display: none !important; }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="card card-outline card-info">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="fas fa-table"></i> Grilla de novedades · {{ run.label }}
+            {% if run.status == 'closed' %}<span class="badge bg-success ms-2">Liquidada</span>{% else %}<span class="badge bg-warning text-dark ms-2">Borrador</span>{% endif %}</h3>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a la liquidación</a>
+            <a href="{% url 'payroll_leaves' %}" class="btn btn-outline-secondary"><i class="fas fa-umbrella-beach"></i> Ausencias</a>
+            {% if can_change %}<button type="button" class="btn btn-outline-primary" id="btnCopyPrev"><i class="fas fa-copy"></i> Copiar del periodo anterior</button>{% endif %}
+            <div class="dropdown">
+                <button class="btn btn-outline-dark dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"><i class="fas fa-columns"></i> Columnas</button>
+                <div class="dropdown-menu p-3" style="min-width:300px;max-height:60vh;overflow:auto">
+                    {% for group, cols in groups.items %}
+                        <div class="fw-bold small text-muted mb-1 {% if not forloop.first %}mt-2{% endif %}">{{ group }}</div>
+                        {% for col in cols %}<div class="form-check"><input class="form-check-input col-toggle" type="checkbox" id="ct{{ forloop.parentloop.counter }}_{{ forloop.counter }}" data-key="{{ col.key }}"><label class="form-check-label" for="ct{{ forloop.parentloop.counter }}_{{ forloop.counter }}">{{ col.label }}</label></div>{% endfor %}
+                    {% endfor %}
+                    <hr class="my-2"><button type="button" class="btn btn-sm btn-link p-0" id="btnResetCols">Restablecer columnas</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small">Empleados</div><div class="fs-5 fw-bold">{{ summary.employees }}</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small">Total devengado</div><div class="fs-5 fw-bold" id="tileAcc">${{ summary.accruals|floatformat:0|intcomma }}</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small">Deducciones</div><div class="fs-5 fw-bold text-danger" id="tileDed">${{ summary.deductions|floatformat:0|intcomma }}</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100 bg-success text-white"><div class="small">Neto a pagar</div><div class="fs-5 fw-bold" id="tileNet">${{ summary.net|floatformat:0|intcomma }}</div></div></div>
+        </div>
+        <p class="text-muted small mb-2"><i class="fas fa-keyboard"></i> Digite en la celda y pulse <b>Enter</b> (baja a la siguiente fila) o <b>Tab</b>; se guarda solo. Horas y días se valoran con el salario del empleado.
+            En gris: viene de <a href="{% url 'payroll_leaves' %}">Ausencias</a> o tiene varios registros (se edita en el detalle del empleado).</p>
+
+        <div class="grid-wrap">
+        <table class="grid">
+            <thead><tr>
+                <th class="sticky-name text-start">Empleado</th><th>Días</th>
+                {% for col in columns %}<th data-key="{{ col.key }}" class="gcol" title="{{ col.group }}">{{ col.label }}<br><small class="text-muted">{% if col.unit == 'h' %}horas{% elif col.unit == 'd' %}días{% else %}$ valor{% endif %}</small></th>{% endfor %}
+                <th>Devengado</th><th>Deducciones</th><th>Neto</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for r in rows %}
+                <tr data-line="{{ r.line.pk }}">
+                    <td class="sticky-name text-start"><b>{{ r.line.employee.names }}</b></td>
+                    <td class="text-center">{{ r.line.days_worked }}</td>
+                    {% for c in r.cells_list %}
+                        {% if c.info.editable and can_change %}
+                            <td class="gcell gcol" data-key="{{ c.col.key }}"><input type="number" min="0" step="{% if c.col.unit == '$' %}1000{% elif c.col.unit == 'h' %}0.5{% else %}1{% endif %}" value="{% if c.info.value %}{{ c.info.value|stringformat:'.2f' }}{% endif %}" data-line="{{ r.line.pk }}" data-key="{{ c.col.key }}" data-saved="{% if c.info.value %}{{ c.info.value|stringformat:'.2f' }}{% endif %}"></td>
+                        {% else %}
+                            <td class="ro gcol" data-key="{{ c.col.key }}" {% if c.info.from_leave %}title="Viene de una ausencia con fechas"{% elif c.info.count > 1 %}title="Hay {{ c.info.count }} registros: edítelos en el detalle del empleado"{% endif %}>{% if c.info.value %}{% if c.col.unit == '$' %}${{ c.info.value|floatformat:0|intcomma }}{% else %}{{ c.info.value|floatformat:"-2" }}{% endif %}{% endif %}{% if c.info.from_leave %} <i class="fas fa-umbrella-beach"></i>{% endif %}</td>
+                        {% endif %}
+                    {% endfor %}
+                    <td class="text-end c-earned">${{ r.line.total_earned|floatformat:0|intcomma }}</td>
+                    <td class="text-end c-ded">${{ r.deductions_total|floatformat:0|intcomma }}</td>
+                    <td class="text-end fw-bold c-net">${{ r.line.total_payable|floatformat:0|intcomma }}</td>
+                    <td><a href="{% url 'payroll_line' r.line.pk %}" class="btn btn-sm btn-info btn-action" data-bs-toggle="tooltip" title="Abrir el detalle del empleado"><i class="fas fa-eye"></i></a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+
+{% if can_change %}
+<div class="modal fade" id="modalPrev" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title"><i class="fas fa-copy"></i> Copiar del periodo anterior</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body" id="prevBody"><div class="text-muted">Cargando...</div></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="btnRunCopy"><i class="fas fa-check"></i> Copiar lo seleccionado</button>
+        </div>
+    </div></div>
+</div>
+{% endif %}
+{% endblock %}

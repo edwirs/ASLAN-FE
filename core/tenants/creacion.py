@@ -161,7 +161,7 @@ def crear_empresa(datos, respaldar=True):
         schema_name=schema, name=datos['nombre'], nit=datos['nit'], email=datos['email'], phone=datos['telefono'] or None,
         plan=datos.get('plan', ''), on_trial=True, paid_until=hoy + timedelta(days=datos['dias_prueba']), nota=datos['nota'],
         modulo_restaurante=datos['restaurante'], modulo_facturacion_electronica=datos['facturacion_electronica'],
-        modulo_nomina=datos['nomina'])
+        modulo_nomina=datos['nomina'], modulo_nomina_electronica=datos.get('nomina_electronica', False))
     # Aquí SÍ se crea el esquema (es nuevo). Si algo falla en esta línea, django-tenants borra el esquema a medio hacer: lo que se quiere.
     empresa.save()
     if datos.get('local'):   # el panel se abrió desde *.localhost: la empresa también abre en {schema}.localhost

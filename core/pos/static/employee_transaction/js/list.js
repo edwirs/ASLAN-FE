@@ -30,8 +30,21 @@ var transaction = {
                 {
                     targets: [3],
                     class: 'text-center',
-                    render: function (data) {
-                        return '$ ' + parseFloat(data).toLocaleString('es-CO');
+                    render: function (data, type, row) {
+                        var html = '$ ' + parseFloat(data).toLocaleString('es-CO');
+                        if (type !== 'display') { return html; }
+                        if (row.installment_amount) {
+                            var quota = '$' + parseFloat(row.installment_amount).toLocaleString('es-CO');
+                            html += '<br><small class="text-muted">' + row.installments + ' cuotas de ' + quota + '</small>';
+                        }
+                        // Cuánto falta por descontar (solo si ya tuvo descuentos en nómina).
+                        if (row.is_paid) {
+                            html += '<br><span class="badge bg-success">Pagado</span>';
+                        } else if (parseFloat(row.balance) < parseFloat(data)) {
+                            html += '<br><small class="text-primary">saldo $' + parseFloat(row.balance).toLocaleString('es-CO') +
+                                (row.remaining_installments ? ' · faltan ' + row.remaining_installments + ' cuota(s)' : '') + '</small>';
+                        }
+                        return html;
                     }
                 },
 

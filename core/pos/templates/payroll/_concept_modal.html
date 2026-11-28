@@ -1,0 +1,33 @@
+<div class="modal fade" id="modalConcept" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="conceptTitle">Agregar concepto</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body">
+            <input type="hidden" id="cId"><input type="hidden" id="cKind">
+            <div class="mb-2"><label class="form-label fw-bold">Concepto</label><select class="form-select" id="cCode"></select></div>
+            <div class="mb-2" id="boxType"><label class="form-label fw-bold">Tipo</label><select class="form-select" id="cType"></select></div>
+            <div class="row g-2">
+                <div class="col-6 mb-2" id="boxQuantity"><label class="form-label fw-bold" id="lblQuantity">Cantidad</label><input type="number" step="0.01" min="0" class="form-control" id="cQuantity"></div>
+                <div class="col-6 mb-2" id="boxPercentage"><label class="form-label fw-bold">Porcentaje</label><input type="number" step="0.01" min="0" class="form-control" id="cPercentage"></div>
+            </div>
+            <div class="mb-2" id="boxDescription"><label class="form-label fw-bold">Descripción</label><input type="text" maxlength="150" class="form-control" id="cDescription"></div>
+            <div class="row g-2" id="boxDates">
+                <div class="col-6 mb-2"><label class="form-label fw-bold">Desde</label><input class="form-control" id="cStart"></div>
+                <div class="col-6 mb-2"><label class="form-label fw-bold">Hasta</label><input class="form-control" id="cEnd"></div>
+            </div>
+            <div class="mb-1">
+                <label class="form-label fw-bold">Valor</label>
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input type="number" step="0.01" min="0" class="form-control" id="cAmount">
+                    <button type="button" class="btn btn-outline-primary" id="btnSuggest" title="Calcula el valor con el salario del empleado"><i class="fas fa-wand-magic-sparkles"></i> Sugerir</button>
+                </div>
+                <div class="form-text" id="suggestHelp">Puede corregir el valor sugerido.</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="btnSaveConcept"><i class="fas fa-save"></i> Guardar</button>
+        </div>
+    </div></div>
+</div>

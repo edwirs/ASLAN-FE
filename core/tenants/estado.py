@@ -11,25 +11,35 @@ from django.utils import timezone
 
 TZ_NEGOCIO = ZoneInfo('America/Bogota')
 
-MODULOS = ('restaurante', 'facturacion_electronica', 'nomina')
-NOMBRE_MODULO = {'restaurante': 'Restaurante (mesas y cocina)', 'facturacion_electronica': 'Facturación electrónica', 'nomina': 'Nómina'}
+MODULOS = ('restaurante', 'facturacion_electronica', 'nomina', 'nomina_electronica')
+NOMBRE_MODULO = {'restaurante': 'Restaurante (mesas y cocina)', 'facturacion_electronica': 'Facturación electrónica', 'nomina': 'Nómina',
+                 'nomina_electronica': 'Nómina electrónica', 'factus': 'Facturación o nómina electrónica (credenciales Factus)'}
 
 # Ítems del menú lateral (clave en core/security/registry.py) que pertenecen a cada módulo.
 ITEMS_DE_MODULO = {
     'restaurante': {'table_orders', 'kitchen', 'tables'},
-    'facturacion_electronica': {'electronic_invoices', 'credit_notes', 'factus_credentials'},
+    'facturacion_electronica': {'electronic_invoices', 'credit_notes'},
     'nomina': {'employees', 'employee_transactions', 'payroll'},
+    'nomina_electronica': set(),   # sin ítem propio: es una pestaña dentro de «Nóminas»
 }
+# Ítems y pantallas que sirven a VARIOS módulos: se muestran si la empresa tiene contratado al menos uno de ellos.
+# (Las credenciales de Factus las usan la facturación electrónica y la nómina electrónica.)
+ITEMS_COMPARTIDOS = {'factus_credentials': ('facturacion_electronica', 'nomina_electronica')}
+MODULOS_COMPARTIDOS = {'factus': ('facturacion_electronica', 'nomina_electronica')}
 # Nombres de URL (core/pos/urls.py) que pertenecen a cada módulo: por prefijo, o exactos.
 PREFIJOS_DE_MODULO = {
     'restaurante': ('table_', 'order_', 'kitchen_'),
-    'facturacion_electronica': ('sale_Fe_', 'credit_note_', 'factus_credential_'),
+    'facturacion_electronica': ('sale_Fe_', 'credit_note_'),
     'nomina': ('employee_transaction_', 'payroll_'),
+    'nomina_electronica': ('epayroll_',),
+    'factus': ('factus_credential_',),
 }
 EXACTOS_DE_MODULO = {
     'restaurante': {'update_order'},
     'facturacion_electronica': {'get_sale_Fe', 'update_sale_Fe'},
-    'nomina': {'employee_list', 'employee_create', 'employee_update', 'employee_delete'},
+    'nomina': {'employee_list', 'employee_create', 'employee_update', 'employee_delete', 'employee_salary'},
+    'nomina_electronica': set(),
+    'factus': set(),
 }
 
 
@@ -41,20 +51,37 @@ def modulos_activos(empresa):
     """Conjunto de módulos que la empresa tiene contratados (None = no se sabe: no se filtra nada)."""
     if empresa is None or not hasattr(empresa, 'modulo_nomina'):
         return None
-    return {m for m in MODULOS if getattr(empresa, f'modulo_{m}', False)}
+    activos = {m for m in MODULOS if getattr(empresa, f'modulo_{m}', False)}
+    if 'nomina' not in activos:   # la nómina electrónica se apoya en el módulo de empleados y nómina
+        activos.discard('nomina_electronica')
+    return activos
+
+
+def modulo_contratado(empresa, modulo):
+    """¿La empresa tiene contratado el módulo? Los «compartidos» (p. ej. credenciales Factus) piden al menos uno de sus módulos.
+    Si no se sabe la empresa, sí (no se oculta nada)."""
+    activos = modulos_activos(empresa)
+    if activos is None:
+        return True
+    if modulo in MODULOS_COMPARTIDOS:
+        return any(m in activos for m in MODULOS_COMPARTIDOS[modulo])
+    return modulo in activos
 
 
 def modulo_activo(request, modulo):
     """¿La empresa de esta petición tiene contratado el módulo? (si no se sabe la empresa, sí: no se oculta nada)."""
-    activos = modulos_activos(getattr(request, 'tenant', None))
-    return activos is None or modulo in activos
+    return modulo_contratado(getattr(request, 'tenant', None), modulo)
 
 
 def items_ocultos(activos):
     """Claves de los ítems del menú que no deben mostrarse porque su módulo no está contratado."""
     if activos is None:
         return set()
-    return set().union(*(items for modulo, items in ITEMS_DE_MODULO.items() if modulo not in activos))
+    ocultos = set().union(*(items for modulo, items in ITEMS_DE_MODULO.items() if modulo not in activos))
+    for item, modulos in ITEMS_COMPARTIDOS.items():
+        if not any(m in activos for m in modulos):
+            ocultos.add(item)
+    return ocultos
 
 
 def modulo_de_ruta(ruta):
@@ -63,7 +90,7 @@ def modulo_de_ruta(ruta):
         nombre = resolve(ruta).url_name or ''
     except Resolver404:
         return None
-    for modulo in MODULOS:
+    for modulo in PREFIJOS_DE_MODULO:
         if nombre in EXACTOS_DE_MODULO[modulo] or nombre.startswith(PREFIJOS_DE_MODULO[modulo]):
             return modulo
     return None

@@ -15,6 +15,7 @@ from core.pos.views.productAutoAdd.views import *
 from core.pos.views.expenses.views import *
 from core.pos.views.employee.views import *
 from core.pos.views.payroll.views import *
+from core.pos.views.electronic_payroll.views import *
 from core.pos.views.sale.views import get_sale, update_sale
 from core.pos.views.salefe.views import get_sale_Fe, update_sale_Fe
 from core.pos.views.credit.views import *
@@ -120,10 +121,23 @@ urlpatterns = [
     path('employee/add/', EmployeeCreateView.as_view(), name='employee_create'),
     path('employee/update/<int:pk>/', EmployeeUpdateView.as_view(), name='employee_update'),
     path('employee/delete/<int:pk>/', EmployeeDeleteView.as_view(), name='employee_delete'),
+    path('employee/<int:pk>/salary/', EmployeeSalaryView.as_view(), name='employee_salary'),
     # nomina
     path('payroll/', PayrollListView.as_view(), name='payroll_list'),
-    path('payroll/add/', PayrollCreateView.as_view(), name='payroll_create'),
+    path('payroll/add/', PayrollCreateRedirectView.as_view(), name='payroll_create'),
+    path('payroll/run/<int:pk>/', PayrollRunView.as_view(), name='payroll_run'),
+    path('payroll/run/<int:pk>/grid/', PayrollGridView.as_view(), name='payroll_grid'),
+    path('payroll/leaves/', PayrollLeavesView.as_view(), name='payroll_leaves'),
+    path('payroll/benefits/', PayrollBenefitsView.as_view(), name='payroll_benefits'),
+    path('payroll/benefits/export/', PayrollBenefitsExportView.as_view(), name='payroll_benefits_export'),
+    path('payroll/settlement/<int:pk>/', PayrollSettlementView.as_view(), name='payroll_settlement'),
+    path('payroll/line/<int:pk>/', PayrollLineView.as_view(), name='payroll_line'),
+    path('payroll/slip/<slug:scope>/<int:pk>/', PayrollSlipView.as_view(), name='payroll_slip'),
     path('payroll/view/<slug:period>/<slug:period_type>/', PayrollDetailView.as_view(), name='payroll_view'),
+    # nomina electronica
+    path('epayroll/', ElectronicPayrollListView.as_view(), name='epayroll_list'),
+    path('epayroll/<int:pk>/', ElectronicPayrollDetailView.as_view(), name='epayroll_detail'),
+    path('epayroll/<int:pk>/download/<slug:kind>/', ElectronicPayrollDownloadView.as_view(), name='epayroll_download'),
     # bar
     path('bar/admin/add/', BarCreateView.as_view(), name='bar_admin_create'),
     #inventory manager

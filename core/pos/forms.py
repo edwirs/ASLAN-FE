@@ -753,16 +753,72 @@ class ExpensesForm(forms.ModelForm):
         }
 
 class EmployeeForm(forms.ModelForm):
+    """Un solo formulario para nómina local y electrónica: los datos son los mismos.
+
+    Solo los datos que únicamente pide la DIAN (país, tipo y subtipo de trabajador, salario integral, alto riesgo, código
+    interno) se muestran cuando la empresa tiene contratada la nómina electrónica; también es entonces cuando se vuelven
+    obligatorios el municipio, la dirección y los datos de la cuenta bancaria.
+    """
+    ELECTRONIC_ONLY_FIELDS = ('country_code', 'has_integral_salary', 'has_high_risk', 'worker_type_code', 'worker_subtype', 'employee_code', 'non_salary_concept')
+
     def __init__(self, *args, **kwargs):
+        self.electronic = kwargs.pop('electronic', False)
         super().__init__(*args, **kwargs)
-        #self.fields['names'].widget.attrs['autofocus'] = True
+        if not self.electronic:
+            for name in self.ELECTRONIC_ONLY_FIELDS:
+                self.fields.pop(name, None)
+        self.fields['municipality'].queryset = Municipio.objects.select_related('departamento').order_by('departamento__nombre', 'nombre')
+        self.fields['municipality'].required = False
+        self.fields['first_name'].required = True
+        self.fields['first_surname'].required = True
+        # Si no maneja 70/30 el salario base es igual a la remuneración total: se deja vacío y se completa solo.
+        self.fields['base_salary'].required = False
+        if self.instance.pk:   # el salario de un empleado existente solo cambia desde su historial (con fecha de vigencia)
+            for name in ('salary', 'base_salary'):
+                self.fields[name].widget.attrs['readonly'] = True
+        if not self.instance.pk:
+            self.initial['base_salary'] = ''
+        # Empleados anteriores (solo tenían el nombre completo): se propone partirlo y el usuario lo confirma.
+        if self.instance.pk and not self.instance.first_name:
+            for key, value in self.instance.suggested_name_parts().items():
+                if not self.initial.get(key):
+                    self.initial[key] = value
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance.pk:   # no se acepta un salario distinto por esta vía: se usa el historial
+            cleaned['salary'], cleaned['base_salary'] = self.instance.salary, self.instance.base_salary
+            self.errors.pop('salary', None)
+            self.errors.pop('base_salary', None)
+        salary, base = cleaned.get('salary'), cleaned.get('base_salary')
+        if salary is not None:
+            if base in (None, ''):
+                cleaned['base_salary'] = salary
+            elif base > salary:
+                self.add_error('base_salary', 'El salario base (parte salarial) no puede ser mayor que la remuneración total.')
+        if cleaned.get('first_name') or cleaned.get('first_surname'):
+            parts = [cleaned.get(k) for k in ('first_name', 'other_names', 'first_surname', 'second_surname')]
+            self.instance.names = ' '.join(p for p in parts if p)
+        if not self.electronic:
+            return cleaned
+        if cleaned.get('contract_type') == 'P':
+            self.add_error('contract_type', 'La prestación de servicios no se reporta en nómina electrónica (use documento soporte).')
+        if (cleaned.get('country_code') or 'CO').upper() == 'CO' and not cleaned.get('municipality'):
+            self.add_error('municipality', 'Seleccione el municipio de residencia.')
+        if cleaned.get('payment_method_code') in ('42', '47', '98'):
+            for name in ('bank_name', 'account_type', 'account_number'):
+                if not cleaned.get(name):
+                    self.add_error(name, 'Obligatorio con esta forma de pago.')
+        if not cleaned.get('address'):
+            self.add_error('address', 'La DIAN exige la dirección del trabajador.')
+        cleaned['country_code'] = (cleaned.get('country_code') or 'CO').upper()
+        return cleaned
 
     class Meta:
         model = Employee
-        fields = '__all__'
+        exclude = ('names',)
         widgets = {
-            'dni': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese la identificación'}),
-            'names': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese los nombres'}),
+            'dni': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Número de documento'}),
             'email': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese un correo'}),
             'phone': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese telefono'}),
             'address': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese una dirección'}),
@@ -797,8 +853,27 @@ class EmployeeForm(forms.ModelForm):
             'afp': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese un fondo de pensiones'}),
             'arl': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese una ARL'}),
             'caja_compensacion': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ingrese CCF'}),
+            'cesantias_fund': forms.TextInput(attrs={'class': 'form-control','placeholder': 'Ej: Porvenir, Protección'}),
             'social_security': forms.CheckboxInput(attrs={'class': 'form-check-input', 'name': 'social_security'}),
-            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input', 'name': 'is_active'})
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input', 'name': 'is_active'}),
+            # Nómina electrónica
+            'first_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Primer nombre'}),
+            'other_names': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Segundo nombre (opcional)'}),
+            'first_surname': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Primer apellido'}),
+            'second_surname': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Segundo apellido (opcional)'}),
+            'identification_document_code': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'country_code': forms.TextInput(attrs={'class': 'form-control', 'maxlength': 2, 'placeholder': 'CO'}),
+            'municipality': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'has_integral_salary': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'has_high_risk': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'worker_type_code': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'worker_subtype': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'employee_code': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Opcional'}),
+            'non_salary_concept': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'payment_method_code': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'bank_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Bancolombia'}),
+            'account_type': forms.Select(attrs={'class': 'select2', 'style': 'width: 100%'}),
+            'account_number': forms.TextInput(attrs={'class': 'form-control'}),
         }
 
     def save(self, commit=True):
@@ -1038,10 +1113,17 @@ class EmployeeTransactionForm(forms.ModelForm):
             'source',
             'amount',
             'description',
-            'is_paid'
+            'is_paid',
+            'installments',
+            'installment_amount',
+            'first_deduction_date',
         ]
 
         widgets = {
+
+            'installments': forms.NumberInput(attrs={'class': 'form-control', 'min': 2, 'max': 120, 'placeholder': 'Ej: 4'}),
+            'installment_amount': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Valor por periodo'}),
+            'first_deduction_date': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
 
             'employee': forms.Select(attrs={
                 'class': 'select2',
@@ -1080,6 +1162,26 @@ class EmployeeTransactionForm(forms.ModelForm):
 
         if amount is not None and amount <= 0:
             raise forms.ValidationError("El monto debe ser mayor a 0.")
+
+        # Un movimiento que ya tuvo descuentos en nómina no cambia de valor (se perdería la cuenta de lo abonado).
+        if self.instance.pk and amount is not None and self.instance.balance != self.instance.amount and amount != self.instance.amount:
+            self.add_error('amount', 'Este movimiento ya tiene descuentos aplicados en nómina: no se puede cambiar su valor.')
+
+        # Cuotas: se puede indicar el número o el valor de la cuota; el otro se calcula (la última cuota es la que sobre).
+        count, quota = cleaned.get('installments'), cleaned.get('installment_amount')
+        if amount is not None and (count or quota):
+            if count and not 2 <= count <= 120:
+                self.add_error('installments', 'Indique entre 2 y 120 cuotas.')
+            elif quota is not None and quota <= 0:
+                self.add_error('installment_amount', 'La cuota debe ser mayor a 0.')
+            elif quota is not None and quota > amount:
+                self.add_error('installment_amount', 'La cuota no puede ser mayor que el valor total.')
+            elif quota:
+                cleaned['installments'] = int((amount / quota).to_integral_value(rounding='ROUND_CEILING'))
+            elif count:
+                cleaned['installment_amount'] = (amount / count).quantize(Decimal('1'), rounding='ROUND_CEILING')
+        else:
+            cleaned['installments'] = cleaned['installment_amount'] = None
 
         return cleaned
 
@@ -1156,9 +1258,18 @@ class CashClosingForm(forms.ModelForm):
 
 
 class FactusCredentialForm(forms.ModelForm):
+    """Credencial de Factus de UN servicio (facturación o nómina) y UN ambiente (sandbox o producción)."""
+    DEFAULT_URLS = {'sandbox': 'https://api-sandbox.factus.com.co', 'production': 'https://api.factus.com.co'}
+
     def __init__(self, *args, **kwargs):
+        # Usos (facturación / nómina) que la empresa tiene contratados: solo esos se pueden elegir.
+        allowed = kwargs.pop('allowed_purposes', None)
         super().__init__(*args, **kwargs)
-        self.fields['name'].widget.attrs['autofocus'] = True
+        if allowed is not None:
+            self.fields['purpose'].choices = [(k, v) for k, v in self.fields['purpose'].choices if k in allowed]
+        # El nombre y la URL se proponen solos según el servicio y el ambiente.
+        self.fields['name'].required = False
+        self.fields['api_url'].required = False
         # Al editar, no se re-piden ni se muestran los secretos en texto plano;
         # si se dejan vacíos se conservan los valores ya guardados.
         if self.instance.pk:
@@ -1167,19 +1278,31 @@ class FactusCredentialForm(forms.ModelForm):
 
     class Meta:
         model = FactusCredential
-        fields = '__all__'
+        fields = ('name', 'purpose', 'environment', 'api_url', 'client_id', 'client_secret', 'username', 'password')
         widgets = {
-            'name': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej: Producción, Sandbox de pruebas'
-            }),
-            'environment': forms.Select(attrs={'class': 'form-control select2', 'style': 'width: 100%'}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Opcional: se propone según el servicio y el ambiente'}),
+            'purpose': forms.Select(attrs={'class': 'form-control', 'style': 'width: 100%'}),
+            'environment': forms.Select(attrs={'class': 'form-control', 'style': 'width: 100%'}),
             'api_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://api.factus.com.co'}),
             'client_id': forms.TextInput(attrs={'class': 'form-control', 'autocomplete': 'off'}),
             'client_secret': forms.PasswordInput(attrs={'class': 'form-control', 'autocomplete': 'new-password'}, render_value=False),
             'username': forms.TextInput(attrs={'class': 'form-control', 'autocomplete': 'off'}),
             'password': forms.PasswordInput(attrs={'class': 'form-control', 'autocomplete': 'new-password'}, render_value=False),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        purpose, environment = cleaned.get('purpose'), cleaned.get('environment')
+        if purpose and environment:
+            changed = not self.instance.pk or (self.instance.purpose, self.instance.environment) != (purpose, environment)
+            if changed and FactusCredential.objects.filter(purpose=purpose, environment=environment).exclude(pk=self.instance.pk).exists():
+                self.add_error('environment', 'Ya hay una credencial de este servicio para ese ambiente: edítela en lugar de crear otra.')
+            labels = {'purpose': dict(self.fields['purpose'].choices), 'environment': dict(self.fields['environment'].choices)}
+            if not cleaned.get('name'):
+                cleaned['name'] = f"{labels['purpose'].get(purpose, purpose)} · {labels['environment'].get(environment, environment)}"
+            if not cleaned.get('api_url'):
+                cleaned['api_url'] = self.DEFAULT_URLS.get(environment, '')
+        return cleaned
 
     def save(self, commit=True):
         data = {}
@@ -1188,10 +1311,14 @@ class FactusCredentialForm(forms.ModelForm):
                 instance = super().save(commit=False)
                 # Si se dejaron en blanco al editar, se conserva lo guardado.
                 if self.instance.pk:
+                    saved = FactusCredential.objects.get(pk=self.instance.pk)
                     if not self.cleaned_data.get('client_secret'):
-                        instance.client_secret = FactusCredential.objects.get(pk=self.instance.pk).client_secret
+                        instance.client_secret = saved.client_secret
                     if not self.cleaned_data.get('password'):
-                        instance.password = FactusCredential.objects.get(pk=self.instance.pk).password
+                        instance.password = saved.password
+                # La primera credencial de un servicio queda en uso sola (así no hay que acordarse de activarla).
+                if not instance.pk and not FactusCredential.objects.filter(purpose=instance.purpose, is_active=True).exists():
+                    instance.is_active = True
                 if commit:
                     instance.save()
             else:

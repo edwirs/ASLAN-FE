@@ -1,29 +1,52 @@
 {% extends 'list.html' %}
 {% load static %}
 {% block assets_list %}
-    <script src="{% static 'factus_credential/js/list.js' %}"></script>
+    <script>
+        const CREDENTIAL_ENVIRONMENTS = {{ environments_json|safe }};
+        const CAN_COPY_INVOICE = {{ can_copy_invoice|yesno:"true,false" }};
+    </script>
+    <script src="{% static 'factus_credential/js/list.js' %}?v=20261127b"></script>
     <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
     <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
 {% endblock %}
 
-{% block columns %}
-    <th>Id</th>
-    <th>Nombre</th>
-    <th>Ambiente</th>
-    <th>URL de la API</th>
-    <th>Activa</th>
-    <th>Opciones</th>
-{% endblock %}
+{% block content %}
+    <div class="card card-outline card-info">
+        <div class="card-header">
+            <h3 class="card-title mb-0" style="font-size: 30px;"><i class="fas fa-key" style="font-size: 26px;"></i> {{ title }}</h3>
+        </div>
+        <div class="card-body">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                Cada servicio tiene sus <b>propias credenciales</b> (no se comparten), con un bloque para <b>Sandbox</b> (pruebas) y otro para
+                <b>Producción</b>. El ambiente marcado <b>«En uso»</b> es el que usa el sistema: para pasar a producción configure ese bloque y pulse
+                «Usar este ambiente».
+            </div>
 
-{% block javascript_list %}
-
-{% endblock %}
-
-{% block content_list %}
-    <div class="alert alert-info">
-        <i class="fas fa-info-circle"></i>
-        Aquí se configuran las credenciales con las que esta empresa se conecta a Factus. Puede guardar varias
-        (por ejemplo una de <b>Sandbox</b> y otra de <b>Producción</b>) y cambiar entre ellas marcando cuál queda
-        <b>Activa</b> — el sistema siempre usa esa para facturar.
+            {% if sections %}
+            <ul class="nav nav-tabs mb-3" role="tablist">
+                {% for section in sections %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if forloop.first %}active{% endif %}" id="tab-{{ section.purpose }}" data-bs-toggle="tab"
+                            data-bs-target="#pane-{{ section.purpose }}" type="button" role="tab" data-purpose="{{ section.purpose }}">
+                        <i class="{{ section.icon }}"></i> {{ section.title }}
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="tab-content">
+                {% for section in sections %}
+                <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="pane-{{ section.purpose }}" role="tabpanel">
+                    <p class="text-muted">{{ section.help }}</p>
+                    <div class="row g-3 credential-envs" data-purpose="{{ section.purpose }}" data-create-url="{{ create_url }}">
+                        <div class="col-12 text-muted">Cargando...</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="alert alert-warning">Esta empresa no tiene contratado ningún servicio que use Factus (facturación o nómina electrónica).</div>
+            {% endif %}
+        </div>
     </div>
 {% endblock %}

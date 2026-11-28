@@ -1,0 +1,61 @@
+{# Pestaña «Envío a la DIAN» dentro de Nóminas: un documento por empleado al mes, armado desde las liquidaciones cerradas. #}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle"></i>
+    La nómina electrónica es <b>un documento por empleado al mes</b>. Se arma <b>desde las liquidaciones cerradas</b> del mes (no se digita dos veces):
+    1) liquide y cierre el mes en la pestaña <b>Liquidaciones</b>, 2) <b>genere</b> los documentos aquí, 3) revíselos y <b>envíelos a la DIAN</b>.
+</div>
+<div id="dianInfo" class="mb-3"></div>
+<div class="row g-2 align-items-end mb-3">
+    <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label fw-bold mb-1">Mes</label>
+        <select class="form-select" id="epMonth">
+            {% for number, name in epayroll_months %}<option value="{{ number }}" {% if number == epayroll_month %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label fw-bold mb-1">Año</label>
+        <select class="form-select" id="epYear">
+            {% for y in epayroll_years %}<option value="{{ y }}" {% if y == epayroll_year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-auto d-flex gap-2 flex-wrap">
+        {% if epayroll_can_add %}
+        <button type="button" class="btn btn-primary" id="btnGenerate"><i class="fas fa-wand-magic-sparkles"></i> Generar desde las liquidaciones</button>
+        {% endif %}
+        {% if epayroll_can_send %}
+        <button type="button" class="btn btn-success" id="btnSendAll"><i class="fas fa-paper-plane"></i> Revisar y enviar todas</button>
+        {% endif %}
+    </div>
+</div>
+
+<table style="width:100%;" class="table table-bordered" id="dataDian">
+    <thead>
+    <tr>
+        <th>Empleado</th>
+        <th>Documento</th>
+        <th>Periodicidad</th>
+        <th>Devengado</th>
+        <th>Deducciones</th>
+        <th>Neto a pagar</th>
+        <th>Estado</th>
+        <th>Número</th>
+        <th>Opciones</th>
+    </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<div class="modal fade" id="modalSendAll" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title"><i class="fas fa-paper-plane"></i> Enviar la nómina de <span id="sendAllPeriod"></span> a la DIAN</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar" id="btnCloseSendAll"></button></div>
+        <div class="modal-body">
+            <div id="sendAllEnv" class="mb-3"></div>
+            <div id="sendAllList"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="btnCancelSendAll">Cerrar</button>
+            <button type="button" class="btn btn-success" id="btnRunSendAll"><i class="fas fa-paper-plane"></i> <span id="lblRunSendAll">Enviar</span></button>
+        </div>
+    </div></div>
+</div>

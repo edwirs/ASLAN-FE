@@ -34,6 +34,33 @@ $(function () {
     }, 100);
 
     /* =========================
+       CUOTAS
+    ========================== */
+    function peso(value) { return '$' + Math.round(value).toLocaleString('es-CO'); }
+    function updateInstallments(source) {
+        var amount = parseFloat($('#id_amount').val()) || 0;
+        var count = parseInt($('#id_installments').val(), 10) || 0;
+        var quota = parseFloat($('#id_installment_amount').val()) || 0;
+        var box = $('#installmentPreview');
+        if (!amount) { return box.empty(); }
+        // Lo último que escribió el usuario manda; el otro campo se calcula.
+        if (source === 'count' && count >= 2) { quota = Math.ceil(amount / count); $('#id_installment_amount').val(quota); }
+        else if (source === 'quota' && quota > 0) { count = Math.ceil(amount / quota); $('#id_installments').val(count); }
+        if (count < 2 || quota <= 0) { return box.empty(); }
+        if (quota > amount) { return box.html('<span class="text-danger">La cuota no puede ser mayor que el total.</span>'); }
+        var last = amount - quota * (count - 1);
+        box.html('<b>' + count + ' cuotas</b> de ' + peso(quota) + (last !== quota ? ' (la última de ' + peso(last) + ')' : '') + ' por ' + ($('#boxInstallments').attr('data-period') || 'periodo'));
+    }
+    $('#id_installments').on('input', function () { updateInstallments('count'); });
+    $('#id_installment_amount').on('input', function () { updateInstallments('quota'); });
+    $('#id_amount').on('change input', function () { updateInstallments(); });
+    $('#useInstallments').on('change', function () {
+        $('#rowInstallments').toggle(this.checked);
+        if (!this.checked) { $('#id_installments, #id_installment_amount, #id_first_deduction_date').val(''); $('#installmentPreview').empty(); }
+    });
+    if ($('#useInstallments').is(':checked')) { $('#rowInstallments').show(); setTimeout(function () { updateInstallments(); }, 150); }
+
+    /* =========================
        AGREGAR PRODUCTO
     ========================== */
     $('#select_product').on('change', function () {

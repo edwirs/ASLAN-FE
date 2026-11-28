@@ -12,7 +12,7 @@ from django.db import transaction
 
 from core.pos.utilities import printer
 from core.pos.forms import EmployeeTransactionForm
-from core.pos.models import Employee, EmployeeTransaction
+from core.pos.models import Employee, EmployeeTransaction, PayrollSetting
 from core.pos.models import EmployeeTransactionDetail
 from core.pos.models import Product, ProductAutoAdd
 from core.security.mixins import GroupPermissionMixin
@@ -124,6 +124,7 @@ class EmployeeTransactionCreateView(GroupPermissionMixin, CreateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context['period_word'] = 'quincena' if PayrollSetting.get().frequency == 'Q' else 'mes'
         context['title'] = 'Nuevo registro de una transacción'
         context['list_url'] = self.success_url
         context['action'] = 'add'
@@ -211,6 +212,7 @@ class EmployeeTransactionUpdateView(GroupPermissionMixin, UpdateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context['period_word'] = 'quincena' if PayrollSetting.get().frequency == 'Q' else 'mes'
         context['title'] = 'Edición de una transacción'
         context['list_url'] = self.success_url
         context['action'] = 'edit'

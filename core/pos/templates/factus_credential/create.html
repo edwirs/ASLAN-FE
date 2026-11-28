@@ -2,9 +2,48 @@
 {% load static %}
 
 {% block assets_form %}
-    <script src="{% static 'lib/select2-4.0.13/js/select2.min.js' %}"></script>
-    <script src="{% static 'lib/select2-4.0.13/js/i18n/es.js' %}"></script>
-    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2.min.css' %}">
-    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2-bootstrap4.min.css' %}">
-    <script src="{% static 'factus_credential/js/form.js' %}"></script>
+    <script src="{% static 'factus_credential/js/form.js' %}?v=20261127"></script>
+{% endblock %}
+
+{% block form_fields %}
+    {% if action == 'add' %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> Credencial de <b id="lblPurpose"></b> para el ambiente <b id="lblEnvironment"></b>.
+            Cada servicio tiene una credencial por ambiente (sandbox y producción).
+        </div>
+    {% endif %}
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.purpose.label }}</label>
+            {{ form.purpose }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.environment.label }}</label>
+            {{ form.environment }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.name.label }} <small class="text-muted fw-normal">(opcional)</small></label>
+            {{ form.name }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.api_url.label }} <small class="text-muted fw-normal">(se propone según el ambiente)</small></label>
+            {{ form.api_url }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.client_id.label }}</label>
+            {{ form.client_id }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.client_secret.label }}{% if action == 'edit' %} <small class="text-muted fw-normal">(vacío = conservar)</small>{% endif %}</label>
+            {{ form.client_secret }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.username.label }}</label>
+            {{ form.username }}
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-bold">{{ form.password.label }}{% if action == 'edit' %} <small class="text-muted fw-normal">(vacío = conservar)</small>{% endif %}</label>
+            {{ form.password }}
+        </div>
+    </div>
 {% endblock %}

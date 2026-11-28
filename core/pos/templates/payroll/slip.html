@@ -1,0 +1,75 @@
+{% load humanize %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #222; margin: 0; background: #f2f2f2; }
+        .toolbar { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc; padding: 8px 16px; display: flex; gap: 8px; align-items: center; }
+        .toolbar button { padding: 6px 14px; cursor: pointer; }
+        .slip { background: #fff; width: 210mm; min-height: 140mm; margin: 12px auto; padding: 14mm 14mm 10mm; border: 1px solid #ddd; page-break-after: always; }
+        .head { display: flex; justify-content: space-between; border-bottom: 2px solid #222; padding-bottom: 8px; margin-bottom: 10px; }
+        .head h1 { font-size: 16px; margin: 0 0 2px; }
+        .muted { color: #666; }
+        table { width: 100%; border-collapse: collapse; }
+        .info td { padding: 2px 6px 2px 0; vertical-align: top; }
+        .cols { display: flex; gap: 14px; margin-top: 10px; }
+        .cols > div { flex: 1; }
+        th, td.cell { border: 1px solid #bbb; padding: 4px 6px; }
+        th { background: #eee; text-align: left; }
+        .num { text-align: right; white-space: nowrap; }
+        .total td { font-weight: bold; background: #f7f7f7; }
+        .net { margin-top: 10px; border: 2px solid #222; padding: 8px 12px; display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; }
+        .sign { display: flex; gap: 40px; margin-top: 36px; }
+        .sign div { flex: 1; border-top: 1px solid #222; padding-top: 4px; text-align: center; }
+        @media print {
+            body { background: #fff; }
+            .toolbar { display: none; }
+            .slip { margin: 0; border: 0; width: auto; min-height: 0; padding: 8mm 6mm; }
+        }
+    </style>
+</head>
+<body>
+<div class="toolbar"><button onclick="window.print()">🖨 Imprimir</button><span class="muted">{{ title }} · {{ slips|length }} desprendible(s)</span></div>
+{% for s in slips %}
+<div class="slip">
+    <div class="head">
+        <div>
+            <h1>{{ company.name|default:"Empresa" }}</h1>
+            <div class="muted">NIT {{ company.ruc }} · {{ company.address }}</div>
+        </div>
+        <div style="text-align:right">
+            <h1>Desprendible de pago de nómina</h1>
+            <div>{{ run.label }}</div>
+            {% if run.payment_date %}<div class="muted">Fecha de pago: {{ run.payment_date|date:"d/m/Y" }}</div>{% endif %}
+        </div>
+    </div>
+    <table class="info">
+        <tr><td><b>Empleado:</b> {{ s.line.employee.names }}</td><td><b>Documento:</b> {{ s.line.employee.get_identification_document_code_display }} {{ s.line.employee.dni }}</td></tr>
+        <tr><td><b>Salario base:</b> ${{ s.line.employee.base_salary|floatformat:0|intcomma }}{% if s.line.employee.non_salary_amount %} (+ no salarial ${{ s.line.employee.non_salary_amount|floatformat:0|intcomma }}){% endif %}</td>
+            <td><b>Días liquidados:</b> {{ s.line.days_worked }} · <b>IBC:</b> ${{ s.line.ibc|floatformat:0|intcomma }}</td></tr>
+        <tr><td><b>Ingreso:</b> {{ s.line.employee.start_date|date:"d/m/Y" }}</td><td><b>Cargo/Contrato:</b> {{ s.line.employee.get_contract_type_display }}</td></tr>
+    </table>
+    <div class="cols">
+        <div>
+            <table>
+                <tr><th>Devengados</th><th class="num">Valor</th></tr>
+                {% for c in s.accruals %}<tr><td class="cell">{{ c.label }}{% if c.type and c.type != c.label %} · {{ c.type }}{% endif %}{% if c.quantity %} ({{ c.quantity|floatformat:"-2" }}){% endif %}{% if c.description %} · {{ c.description }}{% endif %}</td><td class="cell num">${{ c.amount|floatformat:0|intcomma }}</td></tr>{% endfor %}
+                <tr class="total"><td class="cell">Total devengado</td><td class="cell num">${{ s.line.total_earned|floatformat:0|intcomma }}</td></tr>
+            </table>
+        </div>
+        <div>
+            <table>
+                <tr><th>Deducciones</th><th class="num">Valor</th></tr>
+                {% for c in s.deductions %}<tr><td class="cell">{{ c.label }}{% if c.type and c.type != c.label %} · {{ c.type }}{% endif %}{% if c.percentage %} ({{ c.percentage|floatformat:"-2" }} %){% endif %}{% if c.description %} · {{ c.description }}{% endif %}</td><td class="cell num">${{ c.amount|floatformat:0|intcomma }}</td></tr>{% empty %}<tr><td class="cell muted" colspan="2">Sin deducciones</td></tr>{% endfor %}
+                <tr class="total"><td class="cell">Total deducciones</td><td class="cell num">${{ s.deductions_total|floatformat:0|intcomma }}</td></tr>
+            </table>
+        </div>
+    </div>
+    <div class="net"><span>NETO A PAGAR</span><span>${{ s.line.total_payable|floatformat:0|intcomma }}</span></div>
+    <div class="sign"><div>Firma del empleador</div><div>Recibí conforme (empleado)</div></div>
+</div>
+{% endfor %}
+</body>
+</html>
