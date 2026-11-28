@@ -125,8 +125,7 @@ var report = {
             ],
             rowCallback: function (row, data, index) {
                 if (data.name === "Total") {
-                    $(row).css("font-weight", "bold"); // negrita
-                    $(row).css("background-color", "#f2f2f2"); // opcional sombreado
+                    $(row).addClass("dt-fila-total"); // negrita y sombreado según el tema (datatables.css)
                 }
             },
             initComplete: function (settings, json) {

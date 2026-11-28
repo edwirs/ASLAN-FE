@@ -13,16 +13,9 @@
 {% block content %}
     <div class="card card-outline card-info">
         <div class="card-header">
-            <h3 class="card-title mb-0" style="font-size: 30px;"><i class="fas fa-key" style="font-size: 26px;"></i> {{ title }}</h3>
+            <h3 class="card-title mb-0" style="font-size: 30px;"><i class="fas fa-key" style="font-size: 26px;"></i> {{ title }} <span class="ayuda-modulo" data-titulo="Cómo funcionan las credenciales"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Cada servicio tiene sus <b>propias credenciales</b> (no se comparten), con un bloque para <b>Sandbox</b> (pruebas) y otro para <b>Producción</b>. El ambiente marcado <b>«En uso»</b> es el que usa el sistema: para pasar a producción configure ese bloque y pulse «Usar este ambiente».</template></span></h3>
         </div>
         <div class="card-body">
-            <div class="alert alert-info">
-                <i class="fas fa-info-circle"></i>
-                Cada servicio tiene sus <b>propias credenciales</b> (no se comparten), con un bloque para <b>Sandbox</b> (pruebas) y otro para
-                <b>Producción</b>. El ambiente marcado <b>«En uso»</b> es el que usa el sistema: para pasar a producción configure ese bloque y pulse
-                «Usar este ambiente».
-            </div>
-
             {% if sections %}
             <ul class="nav nav-tabs mb-3" role="tablist">
                 {% for section in sections %}
@@ -37,7 +30,7 @@
             <div class="tab-content">
                 {% for section in sections %}
                 <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="pane-{{ section.purpose }}" role="tabpanel">
-                    <p class="text-muted">{{ section.help }}</p>
+                    <h6 class="fw-bold mb-3">{{ section.title }} <span class="ayuda-modulo ayuda-inline" data-titulo="Para qué sirve"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>{{ section.help }}</template></span></h6>
                     <div class="row g-3 credential-envs" data-purpose="{{ section.purpose }}" data-create-url="{{ create_url }}">
                         <div class="col-12 text-muted">Cargando...</div>
                     </div>

@@ -10,11 +10,7 @@ $(document).ready(function () {
         // TAB GRUPOS
         if (target === '#tab-groups' && !groupsTableInitialized) {
             if ($.fn.DataTable) {
-                $('#grupos').DataTable({
-                    language: {
-                        url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"
-                    }
-                });
+                $('#grupos').DataTable();
                 groupsTableInitialized = true;
             }
         }
@@ -22,11 +18,7 @@ $(document).ready(function () {
         // TAB USUARIOS
         if (target === '#tab-users' && !usersTableInitialized) {
             if ($.fn.DataTable) {
-                $('#usuarios-table').DataTable({
-                    language: {
-                        url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"
-                    }
-                });
+                $('#usuarios-table').DataTable();
                 usersTableInitialized = true;
             }
         }
@@ -34,15 +26,17 @@ $(document).ready(function () {
         // TAB STOCK
         if (target === '#tab-stock' && !stockTableInitialized) {
             if ($.fn.DataTable) {
-                $('#inventory_management').DataTable({
-                    language: {
-                        url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"
-                    }
-                });
+                $('#inventory_management').DataTable();
                 stockTableInitialized = true;
             }
         }
     });
+
+    // La pestaña «Grupos» ya está abierta al cargar la página (no dispara «shown»): se inicializa aquí.
+    if ($.fn.DataTable && $('#tab-groups').hasClass('active') && $('#grupos').length) {
+        $('#grupos').DataTable();
+        groupsTableInitialized = true;
+    }
 
     $(document).on("click", ".btn-edit-group", function () {
         $("#edit_group_id").val($(this).data("id"));

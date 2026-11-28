@@ -1,0 +1,30 @@
+/* Ayuda de cada módulo: un botón redondo pequeño y discreto junto al título; el aviso solo aparece al hacer clic. */
+.ayuda-modulo { display: inline-block; vertical-align: super; margin-left: 4px; line-height: 1; }
+.btn-ayuda {
+    width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid #adb5bd;
+    background: transparent; color: #8a949e; font-size: 9px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    opacity: .75; transition: opacity .15s, color .15s, border-color .15s, background .15s;
+}
+.btn-ayuda:hover, .btn-ayuda:focus-visible, .btn-ayuda[aria-describedby] {
+    opacity: 1; color: var(--aslan-blue-hover, #1995ce); border-color: var(--aslan-blue, #2ab1ee); background: rgba(42, 177, 238, .1); outline: 0;
+}
+.ayuda-pop { --bs-popover-max-width: 360px; font-size: 13.5px; }
+.ayuda-pop .popover-header { font-size: 13px; font-weight: 700; }
+.ayuda-pop .popover-header i { color: var(--aslan-blue, #2ab1ee); margin-right: 4px; }
+.ayuda-pop .popover-body { line-height: 1.5; }
+
+.dark-mode .btn-ayuda { border-color: var(--dk-borde-campo); color: var(--dk-texto-2); }
+.dark-mode .ayuda-pop { background-color: var(--dk-superficie); border-color: var(--dk-borde); }
+.dark-mode .ayuda-pop .popover-header { background-color: var(--dk-elevado); border-bottom-color: var(--dk-borde); color: #f1f3f5; }
+.dark-mode .ayuda-pop .popover-body { color: #dee2e6; }
+.dark-mode .ayuda-pop.bs-popover-bottom > .popover-arrow::after, .dark-mode .ayuda-pop.bs-popover-auto[data-popper-placement^=bottom] > .popover-arrow::after { border-bottom-color: var(--dk-elevado); }
+.dark-mode .ayuda-pop.bs-popover-top > .popover-arrow::after, .dark-mode .ayuda-pop.bs-popover-auto[data-popper-placement^=top] > .popover-arrow::after { border-top-color: var(--dk-superficie); }
+
+/* Variante dentro de una etiqueta o de una línea de texto: alineada con el texto, no elevada. */
+.ayuda-modulo.ayuda-inline { vertical-align: baseline; margin-left: 6px; }
+.ayuda-modulo.ayuda-inline .btn-ayuda { width: 17px; height: 17px; }
+/* Dentro de un título de tarjeta (h3 grande) queda alineada con el texto. */
+.card-title .ayuda-modulo { vertical-align: middle; }
+.ayuda-pop ul { padding-left: 1.1rem; margin: .35rem 0 0; }
+.ayuda-pop p:last-child { margin-bottom: 0; }

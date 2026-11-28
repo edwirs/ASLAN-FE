@@ -35,11 +35,9 @@
     <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.contract_type.label }}</label>{{ form.contract_type }}</div>
     <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.start_date.label }}</label>{{ form.start_date }}</div>
     <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.retire_date.label }}</label>{{ form.retire_date }}</div>
-    <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.salary.label }}</label>{{ form.salary }}
-        <div class="form-text">Todo lo que recibe al mes (salarial + no salarial).</div>
+    <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.salary.label }}<span class="ayuda-modulo ayuda-inline"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Todo lo que recibe al mes (salarial + no salarial).</template></span></label>{{ form.salary }}
         {% if form.instance.pk %}<a href="{% url 'employee_salary' form.instance.pk %}" class="btn btn-sm btn-outline-primary mt-1"><i class="fas fa-chart-line"></i> Cambiar salario / ver historial</a>{% endif %}</div>
-    <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.base_salary.label }}</label>{{ form.base_salary }}
-        <div class="form-text">La parte salarial (p. ej. el 70 %): es el sueldo y la base de seguridad social y prestaciones. Si no maneja 70/30, déjelo igual al total.</div></div>
+    <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.base_salary.label }}<span class="ayuda-modulo ayuda-inline"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>La parte salarial (p. ej. el 70 %): es el sueldo y la base de seguridad social y prestaciones. Si no maneja 70/30, déjelo igual al total.</template></span></label>{{ form.base_salary }}</div>
     <div class="col-12 col-lg-4 d-flex align-items-start"><div id="splitInfo" class="small"></div></div>
 
     <div class="col-12 mt-3"><h6 class="fw-bold text-primary mb-0"><i class="fas fa-heartbeat"></i> Seguridad social</h6></div>
@@ -57,15 +55,13 @@
 
     {% if electronic_payroll %}
     <div class="col-12 mt-3">
-        <h6 class="fw-bold text-primary mb-0"><i class="fas fa-file-invoice"></i> Datos adicionales de la nómina electrónica (DIAN)</h6>
-        <p class="text-muted small mb-0">Solo se piden porque la empresa tiene nómina electrónica; el resto de datos del empleado ya se reporta tal como está arriba.</p>
+        <h6 class="fw-bold text-primary mb-0"><i class="fas fa-file-invoice"></i> Datos adicionales de la nómina electrónica (DIAN) <span class="ayuda-modulo ayuda-inline"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Solo se piden porque la empresa tiene nómina electrónica; el resto de datos del empleado ya se reporta tal como está arriba.</template></span></h6>
     </div>
     <div class="col-md-6 col-lg-2"><label class="form-label fw-bold">{{ form.country_code.label }}</label>{{ form.country_code }}</div>
     <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.worker_type_code.label }}</label>{{ form.worker_type_code }}</div>
     <div class="col-md-6 col-lg-4"><label class="form-label fw-bold">{{ form.worker_subtype.label }}</label>{{ form.worker_subtype }}</div>
     <div class="col-md-6 col-lg-2"><label class="form-label fw-bold">{{ form.employee_code.label }}</label>{{ form.employee_code }}</div>
-    <div class="col-md-12 col-lg-6"><label class="form-label fw-bold">{{ form.non_salary_concept.label }}</label>{{ form.non_salary_concept }}
-        <div class="form-text">Solo aplica si la remuneración total es mayor que el salario base (esquema 70/30).</div></div>
+    <div class="col-md-12 col-lg-6"><label class="form-label fw-bold">{{ form.non_salary_concept.label }}<span class="ayuda-modulo ayuda-inline"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Solo aplica si la remuneración total es mayor que el salario base (esquema 70/30).</template></span></label>{{ form.non_salary_concept }}</div>
     <div class="col-md-6 d-flex align-items-center justify-content-between">
         <label class="form-check-label fw-bold me-2 mb-0" for="{{ form.has_integral_salary.id_for_label }}">{{ form.has_integral_salary.label }}</label>
         <div class="form-check form-switch mb-0">{{ form.has_integral_salary }}</div>

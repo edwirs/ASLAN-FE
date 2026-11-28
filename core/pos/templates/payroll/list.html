@@ -31,12 +31,18 @@
                 {% if can_add %}
                 <button type="button" class="btn btn-primary" id="btnNewRun"><i class="fa-solid fa-plus"></i> Liquidar nómina</button>
                 {% endif %}
-                <a href="{% url 'payroll_leaves' %}" class="btn btn-outline-secondary"><i class="fas fa-umbrella-beach"></i> Ausencias</a>
-                <a href="{% url 'payroll_benefits' %}" class="btn btn-outline-secondary"><i class="fas fa-gift"></i> Prestaciones</a>
-                {% if can_settings %}
-                <button type="button" class="btn btn-outline-secondary" id="btnSettings"><i class="fas fa-sliders-h"></i> Configuración</button>
-                {% endif %}
                 <a href="." class="btn btn-success"><i class="fas fa-sync-alt"></i> Actualizar</a>
+                <div class="dropdown d-inline-block">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="fas fa-ellipsis"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li><a class="dropdown-item" href="{% url 'payroll_leaves' %}"><i class="fas fa-umbrella-beach fa-fw me-2 text-muted"></i>Ausencias</a></li>
+                        <li><a class="dropdown-item" href="{% url 'payroll_benefits' %}"><i class="fas fa-gift fa-fw me-2 text-muted"></i>Prestaciones</a></li>
+                        {% if can_settings %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" id="btnSettings"><i class="fas fa-sliders-h fa-fw me-2 text-muted"></i>Configuración</a></li>
+                        {% endif %}
+                    </ul>
+                </div>
             </div>
         </div>
         <div class="card-body">
@@ -93,10 +99,9 @@
     {% if can_add %}
     <div class="modal fade" id="modalRun" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog"><div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-calculator"></i> Liquidar nómina</h5>
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-calculator"></i> Liquidar nómina <span class="ayuda-modulo" data-titulo="Qué se crea"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Se crea un borrador con todos los empleados vinculados en el periodo, con sus días, sueldo, auxilio de transporte y aportes calculados. Después se registran las novedades de cada uno y se liquida (cierra).</template></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
             <div class="modal-body">
-                <p class="text-muted small">Se crea un borrador con todos los empleados vinculados en el periodo, con sus días, sueldo, auxilio de transporte y aportes calculados. Después se registran las novedades de cada uno y se liquida (cierra).</p>
                 <div class="row g-2">
                     <div class="col-6"><label class="form-label fw-bold">Mes</label>
                         <select class="form-select" id="runMonth">{% for n, name in run_months %}<option value="{{ n }}">{{ name }}</option>{% endfor %}</select></div>
@@ -133,9 +138,8 @@
                         <select class="form-select" id="setArl">{% for code, name in arl_classes %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
                     <div class="col-md-6 d-flex align-items-end">
                         <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="setExonerated">
-                            <label class="form-check-label" for="setExonerated">Exonerada de salud, SENA e ICBF</label></div>
+                            <label class="form-check-label" for="setExonerated">Exonerada de salud, SENA e ICBF</label><span class="ayuda-modulo ayuda-inline" data-titulo="Exoneración"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>La exoneración (art. 114-1 del Estatuto Tributario) aplica a personas jurídicas y a naturales con 2 o más trabajadores, por empleados que ganen menos de 10 salarios mínimos. Solo afecta el <b>costo para la empresa</b> que se muestra en cada liquidación.</template></span></div>
                     </div>
-                    <div class="form-text">La exoneración (art. 114-1 del Estatuto Tributario) aplica a personas jurídicas y a naturales con 2 o más trabajadores, por empleados que ganen menos de 10 salarios mínimos. Solo afecta el <b>costo para la empresa</b> que se muestra en cada liquidación.</div>
                 </div>
                 <hr>
                 <h6 class="fw-bold text-primary">Valores legales del año <select id="paramYear" class="form-select form-select-sm d-inline-block w-auto ms-2">{% for y in run_years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></h6>
@@ -143,8 +147,7 @@
                 <div class="row g-2">
                     <div class="col-md-4"><label class="form-label fw-bold">Salario mínimo mensual</label><input type="number" class="form-control" id="paramWage" min="0" step="0.01"></div>
                     <div class="col-md-4"><label class="form-label fw-bold">Auxilio de transporte</label><input type="number" class="form-control" id="paramTransport" min="0" step="0.01"></div>
-                    <div class="col-md-4"><label class="form-label fw-bold">Horas laborales al mes</label><input type="number" class="form-control" id="paramHours" min="1" step="0.01"></div>
-                    <div class="form-text">Horas: 220 con jornada de 44 h semanales (baja a 42 h desde julio de 2026). Al guardar se recalculan las liquidaciones en borrador de ese año.</div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Horas laborales al mes<span class="ayuda-modulo ayuda-inline" data-titulo="Horas al mes"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Horas: 220 con jornada de 44 h semanales (baja a 42 h desde julio de 2026). Al guardar se recalculan las liquidaciones en borrador de ese año.</template></span></label><input type="number" class="form-control" id="paramHours" min="1" step="0.01"></div>
                 </div>
             </div>
             <div class="modal-footer">

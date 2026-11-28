@@ -10,7 +10,7 @@
 {% block content %}
 <div class="card card-outline card-info">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h3 class="card-title mb-0"><i class="fas fa-file-signature"></i> Liquidación de contrato · {{ employee.names }}</h3>
+        <h3 class="card-title mb-0"><i class="fas fa-file-signature"></i> Liquidación de contrato · {{ employee.names }} {% if not error %}<span class="ayuda-modulo" data-titulo="Cómo se paga"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template><p>Estos valores se pagan <b>junto con el último sueldo</b> en la liquidación del periodo del retiro. Corrija los días o el valor si hace falta.</p>{% for n in preview.notes %}<p>• {{ n }}</p>{% endfor %}</template></span>{% endif %}</h3>
         <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a Nóminas</a>
     </div>
     <div class="card-body">
@@ -23,9 +23,6 @@
             <div class="col-md-4"><div class="border rounded p-2 h-100"><div class="text-muted small">Ingreso</div><div class="fw-bold">{{ employee.start_date|date:"d/m/Y" }}</div></div></div>
             <div class="col-md-4"><div class="border rounded p-2 h-100 bg-light"><div class="text-muted small">Fecha de retiro</div><div class="fw-bold">{{ preview.retire|date:"d/m/Y" }}</div></div></div>
         </div>
-
-        <div class="alert alert-info py-2 small"><i class="fas fa-info-circle"></i> Estos valores se pagan <b>junto con el último sueldo</b> en la liquidación del periodo del retiro. Corrija los días o el valor si hace falta.
-            {% for n in preview.notes %}<br>• {{ n }}{% endfor %}</div>
 
         <div class="table-responsive">
         <table class="table table-bordered align-middle" id="tblSettlement">

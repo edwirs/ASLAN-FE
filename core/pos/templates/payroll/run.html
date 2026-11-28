@@ -1,26 +1,36 @@
 {% extends 'body.html' %}
 {% load static humanize %}
 {% block assets %}
+    <link rel="stylesheet" href="{% static 'lib/datatables-1.10.25/css/dataTables.bootstrap5.min.css' %}"/>
+    <script src="{% static 'lib/datatables-1.10.25/js/jquery.dataTables.js' %}"></script>
+    <script src="{% static 'lib/datatables-1.10.25/js/dataTables.bootstrap5.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
     <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
     <script src="{% static 'payroll/js/common.js' %}?v=20261128e"></script>
-    <script src="{% static 'payroll/js/run.js' %}?v=20261128f"></script>
+    <script src="{% static 'payroll/js/run.js' %}?v=20261128g"></script>
 {% endblock %}
 
 {% block content %}
 <div class="card card-outline card-info">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="card-header">
         <h3 class="card-title mb-0"><i class="fas fa-calculator"></i> {{ run.label }}
-            {% if run.status == 'closed' %}<span class="badge bg-success ms-2">Liquidada</span>{% else %}<span class="badge bg-warning text-dark ms-2">Borrador</span>{% endif %}</h3>
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
-            {% if can_print %}<a href="{% url 'payroll_slip' 'run' run.pk %}" target="_blank" class="btn btn-outline-secondary"><i class="fas fa-print"></i> Desprendibles</a>{% endif %}
-            <a href="{% url 'payroll_grid' run.pk %}" class="btn btn-primary"><i class="fas fa-table"></i> Grilla de novedades</a>
-            <a href="{% url 'payroll_leaves' %}" class="btn btn-outline-secondary"><i class="fas fa-umbrella-beach"></i> Ausencias</a>
-            {% if can_change %}<button type="button" class="btn btn-outline-primary" id="btnRecalc"><i class="fas fa-sync"></i> Recalcular todo</button>{% endif %}
+            {% if run.status == 'closed' %}<span class="badge bg-success ms-2">Liquidada</span>{% else %}<span class="badge bg-warning text-dark ms-2">Borrador</span>{% endif %} <span class="ayuda-modulo" data-titulo="Sobre esta liquidación"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>{% if setting.social_security_mode == 'last' and run.period_type == 'Q1' %}<p>La empresa descuenta la seguridad social del empleado <b>en la segunda quincena</b>: en esta liquidación salud y pensión quedan en cero y se descuentan completas (sobre todo el mes) en la segunda.</p>{% endif %}<p>Los valores automáticos (sueldo, auxilio, aportes) se recalculan solos; «Recalcular todo» los rehace.</p><p>La columna <b>Préstamos y adelantos</b> es lo que se descuenta hoy de los movimientos pendientes de Transacciones; puede bajarlo o dejarlo en 0 y lo que no se descuente sigue pendiente.</p></template></span></h3>
+        {# Acciones a la derecha, como en los demás módulos: la principal primero y «Más opciones» al final. #}
+        <div style="float: right;">
             {% if can_close and run.status == 'draft' %}<button type="button" class="btn btn-success" id="btnClose"><i class="fas fa-lock"></i> Liquidar (cerrar)</button>{% endif %}
             {% if can_close and run.status == 'closed' %}<button type="button" class="btn btn-warning" id="btnReopen"><i class="fas fa-lock-open"></i> Reabrir</button>{% endif %}
-            {% if can_delete %}<button type="button" class="btn btn-outline-danger" id="btnDelete"><i class="fas fa-trash"></i> Eliminar</button>{% endif %}
+            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver</a>
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="fas fa-ellipsis"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><a class="dropdown-item" href="{% url 'payroll_grid' run.pk %}"><i class="fas fa-table fa-fw me-2 text-muted"></i>Grilla de novedades</a></li>
+                    <li><a class="dropdown-item" href="{% url 'payroll_leaves' %}"><i class="fas fa-umbrella-beach fa-fw me-2 text-muted"></i>Ausencias</a></li>
+                    {% if can_print %}<li><a class="dropdown-item" href="{% url 'payroll_slip' 'run' run.pk %}" target="_blank"><i class="fas fa-print fa-fw me-2 text-muted"></i>Desprendibles</a></li>{% endif %}
+                    {% if can_change %}<li><button type="button" class="dropdown-item" id="btnRecalc"><i class="fas fa-sync fa-fw me-2 text-muted"></i>Recalcular todo</button></li>{% endif %}
+                    {% if can_delete %}<li><hr class="dropdown-divider"></li>
+                    <li><button type="button" class="dropdown-item text-danger" id="btnDelete"><i class="fas fa-trash fa-fw me-2"></i>Eliminar</button></li>{% endif %}
+                </ul>
+            </div>
         </div>
     </div>
     <div class="card-body">
@@ -58,9 +68,6 @@
                 <input type="text" class="form-control" id="runNotes" maxlength="250" value="{{ run.notes }}" {% if not can_change %}disabled{% endif %}></div>
             {% if can_change %}<div class="col-md-2"><button type="button" class="btn btn-primary w-100" id="btnUpdate"><i class="fas fa-save"></i> Guardar</button></div>{% endif %}
         </div>
-        {% if setting.social_security_mode == 'last' and run.period_type == 'Q1' %}
-            <div class="alert alert-info py-2 small"><i class="fas fa-info-circle"></i> La empresa descuenta la seguridad social del empleado <b>en la segunda quincena</b>: en esta liquidación salud y pensión quedan en cero y se descuentan completas (sobre todo el mes) en la segunda.</div>
-        {% endif %}
 
         {# Empleados #}
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -72,18 +79,17 @@
             </div>
             {% endif %}
         </div>
-        <div class="table-responsive">
-        <table class="table table-bordered table-hover align-middle">
-            <thead class="table-light"><tr>
-                <th>Empleado</th><th class="text-center">Días</th><th class="text-end">Devengado</th><th class="text-end">Deducciones</th><th class="text-end" style="width:190px">Préstamos y adelantos <i class="fas fa-info-circle text-muted" data-bs-toggle="tooltip" title="Lo que se les descuenta hoy de los movimientos pendientes del módulo Transacciones (préstamos, adelantos, productos y otros). Puede bajarlo o dejarlo en 0: lo que no se descuente sigue pendiente."></i></th><th class="text-end">Neto a pagar</th><th>Novedades</th><th style="width:130px"></th>
+        <table class="table table-bordered align-middle" id="tblRun" style="width:100%;">
+            <thead><tr>
+                <th>Empleado</th><th class="text-center">Días</th><th class="text-end">Devengado</th><th class="text-end">Deducciones</th><th class="text-end" style="min-width:170px">Préstamos y adelantos <i class="fas fa-info-circle text-muted" data-bs-toggle="tooltip" title="Lo que se les descuenta hoy de los movimientos pendientes del módulo Transacciones (préstamos, adelantos, productos y otros). Puede bajarlo o dejarlo en 0: lo que no se descuente sigue pendiente."></i></th><th class="text-end">Neto a pagar</th><th>Novedades</th><th>Acciones</th>
             </tr></thead>
             <tbody>
             {% for r in rows %}
                 <tr data-line="{{ r.line.pk }}">
                     <td><b>{{ r.line.employee.names }}</b><br><small class="text-muted">{{ r.line.employee.dni }}</small></td>
-                    <td class="text-center">{{ r.line.days_worked }}</td>
-                    <td class="text-end">${{ r.line.total_earned|floatformat:0|intcomma }}</td>
-                    <td class="text-end c-deductions">${{ r.deductions_total|floatformat:0|intcomma }}<br><small class="text-muted">aportes ${{ r.line.social_security|floatformat:0|intcomma }}{% if r.other_deductions > 0 %} · otras ${{ r.other_deductions|floatformat:0|intcomma }}{% endif %}</small></td>
+                    <td class="text-center" data-order="{{ r.line.days_worked }}">{{ r.line.days_worked }}</td>
+                    <td class="text-end" data-order="{{ r.line.total_earned|stringformat:'.2f' }}">${{ r.line.total_earned|floatformat:0|intcomma }}</td>
+                    <td class="text-end c-deductions" data-order="{{ r.deductions_total|stringformat:'.2f' }}">${{ r.deductions_total|floatformat:0|intcomma }}<br><small class="text-muted">aportes ${{ r.line.social_security|floatformat:0|intcomma }}{% if r.other_deductions > 0 %} · otras ${{ r.other_deductions|floatformat:0|intcomma }}{% endif %}</small></td>
                     <td class="text-end">
                         {% if can_change and r.pending_total > 0 %}
                             <div class="input-group input-group-sm"><span class="input-group-text">$</span>
@@ -92,7 +98,7 @@
                         {% elif r.loans %}${{ r.loans|floatformat:0|intcomma }}
                         {% else %}<span class="text-muted small">—</span>{% endif %}
                     </td>
-                    <td class="text-end fw-bold c-net {% if r.line.total_payable < 0 %}text-danger{% endif %}">${{ r.line.total_payable|floatformat:0|intcomma }}</td>
+                    <td class="text-end fw-bold c-net {% if r.line.total_payable < 0 %}text-danger{% endif %}" data-order="{{ r.line.total_payable|stringformat:'.2f' }}">${{ r.line.total_payable|floatformat:0|intcomma }}</td>
                     <td>{% for n in r.novelties %}<span class="badge bg-info text-dark me-1">{{ n }}</span>{% empty %}<span class="text-muted small">—</span>{% endfor %}</td>
                     <td>
                         <div class="d-flex gap-1">
@@ -105,7 +111,6 @@
             {% endfor %}
             </tbody>
         </table>
-        </div>
 
         {# Costo para la empresa #}
         <details class="mt-3">

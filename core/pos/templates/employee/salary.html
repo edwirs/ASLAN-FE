@@ -10,7 +10,7 @@
 {% block content %}
 <div class="card card-outline card-info">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h3 class="card-title mb-0"><i class="fas fa-chart-line"></i> Historial de salarios · {{ employee.names }}</h3>
+        <h3 class="card-title mb-0"><i class="fas fa-chart-line"></i> Historial de salarios · {{ employee.names }} <span class="ayuda-modulo" data-titulo="Cómo funciona"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>{% if not rows %}<p>Este empleado aún no tiene cambios registrados: todas sus nóminas usan el salario actual. Al registrar el primer cambio se guarda solo el salario con el que ingresó.</p>{% endif %}<p>Las liquidaciones y nóminas electrónicas en <b>borrador</b> se recalculan solas con el cambio. Si hay liquidaciones <b>cerradas</b> desde esa fecha, primero hay que reabrirlas (y, si ya se validaron ante la DIAN, eliminarlas con nota de ajuste).</p></template></span></h3>
         <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a empleados</a>
     </div>
     <div class="card-body">
@@ -22,8 +22,6 @@
 
         <h5 class="mb-2"><i class="fas fa-history"></i> Cambios de salario</h5>
         {% if not rows %}
-            <div class="alert alert-light border small mb-3"><i class="fas fa-info-circle"></i> Este empleado aún no tiene cambios registrados: todas sus nóminas usan el salario actual.
-                Al registrar el primer cambio se guarda solo el salario con el que ingresó.</div>
         {% else %}
         <div class="table-responsive">
         <table class="table table-bordered table-sm align-middle">
@@ -49,15 +47,13 @@
         <hr>
         <h5 class="mb-2"><i class="fas fa-plus-circle text-success"></i> Registrar un cambio de salario</h5>
         <div class="row g-2 align-items-start">
-            <div class="col-md-3"><label class="form-label fw-bold">Vigente desde</label><input type="date" class="form-control" id="sDate" value="{{ today|date:'Y-m-d' }}">
-                <div class="form-text">Si es a mitad de periodo, esos días se pagan con el salario anterior y desde la fecha con el nuevo.</div></div>
+            <div class="col-md-3"><label class="form-label fw-bold">Vigente desde<span class="ayuda-modulo ayuda-inline" data-titulo="Cambio a mitad de periodo"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Si es a mitad de periodo, esos días se pagan con el salario anterior y desde la fecha con el nuevo.</template></span></label><input type="date" class="form-control" id="sDate" value="{{ today|date:'Y-m-d' }}"></div>
             <div class="col-md-3"><label class="form-label fw-bold">Remuneración total mensual</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="sSalary" min="0" step="1000"></div></div>
             <div class="col-md-3"><label class="form-label fw-bold">Salario base (parte salarial)</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="sBase" min="0" step="1000"></div>
                 <div class="form-text" id="sSplit">Si no maneja 70/30, déjelo vacío (igual al total).</div></div>
             <div class="col-md-3"><label class="form-label fw-bold">Motivo <small class="text-muted fw-normal">(opcional)</small></label><input type="text" class="form-control" id="sNote" maxlength="200" placeholder="Ej: aumento anual 2027"></div>
             <div class="col-12"><button type="button" class="btn btn-primary" id="btnAddChange"><i class="fas fa-save"></i> Registrar cambio</button></div>
         </div>
-        <p class="text-muted small mt-3 mb-0"><i class="fas fa-info-circle"></i> Las liquidaciones y nóminas electrónicas en <b>borrador</b> se recalculan solas con el cambio. Si hay liquidaciones <b>cerradas</b> desde esa fecha, primero hay que reabrirlas (y, si ya se validaron ante la DIAN, eliminarlas con nota de ajuste).</p>
         {% endif %}
     </div>
 </div>

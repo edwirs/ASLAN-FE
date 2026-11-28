@@ -101,6 +101,18 @@
     href="{% static 'css/sidebar.css' %}?v=20261118b"
   ></link>
 
+  <!-- Tablas (DataTables): mismo estilo en todos los módulos (copiado de ASLAN-POLICY) -->
+  <link
+    rel="stylesheet"
+    href="{% static 'css/datatables.css' %}?v=20261128c"
+  ></link>
+
+  <!-- Botón de ayuda «?» (copiado de ASLAN-POLICY) -->
+  <link
+    rel="stylesheet"
+    href="{% static 'css/ayuda.css' %}?v=20261128"
+  ></link>
+
   <!-- Theme js -->
   <link
     rel="stylesheet"
@@ -374,6 +386,7 @@
   {# El número de versión obliga al navegador a bajar el archivo nuevo: súbalo cada vez que cambie functions.js #}
   <script src="{% static 'js/functions.js' %}?v=20261112"></script>
   <script src="{% static 'js/theme.js' %}?v=20261118"></script>
+  <script src="{% static 'js/ayuda.js' %}?v=20261128"></script>
   <!-- REQUIRED SCRIPTS -->
 
   <!-- AdminLTE App -->

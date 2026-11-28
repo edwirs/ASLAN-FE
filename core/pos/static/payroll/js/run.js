@@ -4,9 +4,22 @@ $(function () {
     function reload() { window.location.reload(); }
     enable_tooltip();
 
+    // Tabla de empleados: mismo aspecto y controles que las demás tablas del sistema (datatables.css).
+    var table = $('#tblRun');
+    if (table.length && $.fn.DataTable && table.find('tbody tr').length) {
+        table.DataTable({
+            autoWidth: false,
+            destroy: true,
+            pageLength: 25,
+            order: [[0, 'asc']],
+            columnDefs: [{orderable: false, targets: [4, 6, 7]}],
+            drawCallback: function () { refreshTooltips(); }
+        });
+    }
+
     // Descuento de préstamos y adelantos editable por empleado (se guarda al salir del campo o con Enter).
-    $('.loans-input').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $(this).blur(); } });
-    $('.loans-input').on('change', function () {
+    table.on('keydown', '.loans-input', function (e) { if (e.key === 'Enter') { e.preventDefault(); $(this).blur(); } });
+    table.on('change', '.loans-input', function () {
         var input = $(this), row = input.closest('tr'), previous = input.data('saved');
         post({action: 'set_loans', line_id: input.data('line'), amount: input.val() || 0}, function (r) {
             input.val(Math.round(r.line.loans)).data('saved', Math.round(r.line.loans));
@@ -37,7 +50,7 @@ $(function () {
         if (!id) { return; }
         post({action: 'add_employee', employee_id: id}, reload);
     });
-    $('[data-remove]').on('click', function () {
+    table.on('click', '[data-remove]', function () {
         var id = $(this).data('remove');
         confirmAction('Se quitará al empleado de esta liquidación (no se borra del sistema).', function () { post({action: 'remove_line', id: id}, reload); }, true);
     });

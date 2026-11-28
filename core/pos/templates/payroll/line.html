@@ -10,47 +10,107 @@
         const MAX_DAYS = {{ max_days }};
     </script>
     <script src="{% static 'payroll/js/common.js' %}?v=20261128e"></script>
-    <script src="{% static 'payroll/js/line.js' %}?v=20261128c"></script>
+    <script src="{% static 'payroll/js/line.js' %}?v=20261128e"></script>
 {% endblock %}
 
 {% block content %}
+<style>
+    .ln-summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
+    .ln-box { border: 1px solid var(--dk-borde, #dee2e6); border-radius: .75rem; padding: .9rem 1.1rem; background: var(--dk-elevado, #f8fafc); min-width: 0; }
+    .ln-box .ln-label { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dk-texto-2, #64748b); margin-bottom: .45rem; }
+    .ln-emp { display: flex; align-items: center; gap: .9rem; }
+    .ln-avatar { flex: 0 0 auto; width: 2.9rem; height: 2.9rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; color: #fff; background: var(--aslan-blue, #2ab1ee); }
+    .ln-emp-name { font-weight: 700; font-size: 1.05rem; line-height: 1.2; }
+    .ln-emp-meta { font-size: .82rem; color: var(--dk-texto-2, #64748b); }
+    .ln-emp-meta span { display: inline-block; margin-right: .75rem; }
+    .ln-days .input-group { max-width: 21rem; }
+    .ln-days small { display: block; margin-top: .4rem; color: var(--dk-texto-2, #64748b); font-size: .78rem; }
+    .ln-ibc-value { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+    .ln-ibc small { display: block; margin-top: .3rem; color: var(--dk-texto-2, #64748b); font-size: .78rem; }
+    .ln-panel { border: 1px solid var(--dk-borde, #dee2e6); border-radius: .75rem; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+    .ln-panel-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid var(--dk-borde, #dee2e6); background: var(--dk-elevado, #f8fafc); }
+    .ln-panel-head h5 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .ln-panel .table-responsive { flex: 1 1 auto; }
+    .ln-panel table { margin: 0; }
+    .ln-panel thead th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--dk-texto-2, #64748b); }
+    .ln-panel tfoot th { font-size: .95rem; background-color: var(--dk-elevado, #f8fafc) !important; border-top: 2px solid var(--dk-borde, #dee2e6); }
+    .ln-net { display: grid; grid-template-columns: 1fr auto 1fr auto 1.3fr; align-items: center; gap: 1rem; margin-top: 1.25rem; border: 1px solid var(--dk-borde, #dee2e6); border-radius: .75rem; padding: 1rem 1.4rem; background: var(--dk-elevado, #f8fafc); }
+    .ln-net .ln-part span { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dk-texto-2, #64748b); }
+    .ln-net .ln-part b { font-size: 1.25rem; }
+    .ln-net .ln-op { font-size: 1.6rem; font-weight: 300; color: var(--dk-texto-2, #94a3b8); }
+    .ln-net .ln-total { text-align: right; padding: .65rem 1.2rem; border-radius: .6rem; background: #198754; color: #fff; }
+    .ln-net .ln-total span { color: rgba(255, 255, 255, .85); }
+    .ln-net .ln-total b { font-size: 1.75rem; }
+    @media (max-width: 991.98px) {
+        .ln-summary { grid-template-columns: 1fr; }
+        .ln-net { grid-template-columns: 1fr 1fr; }
+        .ln-net .ln-op { display: none; }
+        .ln-net .ln-total { grid-column: 1 / -1; }
+    }
+</style>
 <div class="card card-outline card-info">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h3 class="card-title mb-0"><i class="fas fa-user-tag"></i> {{ line.employee.names }} · {{ run.label }}</h3>
-        <div class="d-flex gap-2 flex-wrap">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="fas fa-user-tag"></i> {{ line.employee.names }} · {{ run.label }} <span class="ayuda-modulo" data-titulo="Cómo se calcula"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>{% if is_last_ss %}<p>{% if line.period_type == 'Q1' %}Esta empresa descuenta la seguridad social en la segunda quincena: aquí salud y pensión quedan en cero.{% else %}Esta empresa descuenta la seguridad social en la segunda quincena: salud y pensión se calculan sobre todo el mes (las dos quincenas).{% endif %}</p>{% endif %}{% for n in notices %}{% if n.level != 'warning' %}<p>{{ n.text }}</p>{% endif %}{% endfor %}<p>Parámetros {{ params.year }} ({{ params.source }}): salario mínimo ${{ params.minimum_wage|floatformat:0|intcomma }}, auxilio de transporte ${{ params.transport_allowance|floatformat:0|intcomma }}, {{ params.monthly_hours|floatformat:"-2" }} horas al mes.</p><p>Los conceptos «auto» se recalculan solos; los demás pueden corregirse.</p></template></span></h3>
+        {# Acciones a la derecha, como en los demás módulos: «Volver» a la vista y el resto en «Más opciones». #}
+        <div style="float: right;">
             <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a la liquidación</a>
-            {% if can_print %}<a href="{% url 'payroll_slip' 'line' line.pk %}" target="_blank" class="btn btn-outline-secondary"><i class="fas fa-print"></i> Desprendible</a>{% endif %}
-            {% if can_change %}<button type="button" class="btn btn-outline-primary" id="btnRecalc"><i class="fas fa-calculator"></i> Recalcular</button>{% endif %}
+            {% if can_change or can_print %}
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="fas fa-ellipsis"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    {% if can_change %}<li><button type="button" class="dropdown-item" id="btnRecalc"><i class="fas fa-calculator fa-fw me-2 text-muted"></i>Recalcular</button></li>{% endif %}
+                    {% if can_print %}<li><a class="dropdown-item" href="{% url 'payroll_slip' 'line' line.pk %}" target="_blank"><i class="fas fa-print fa-fw me-2 text-muted"></i>Desprendible</a></li>{% endif %}
+                </ul>
+            </div>
+            {% endif %}
         </div>
     </div>
     <div class="card-body">
         {% if not line.is_editable %}<div class="alert alert-secondary py-2"><i class="fas fa-lock"></i> La liquidación está cerrada: para modificarla, reábrala.</div>{% endif %}
-        {% for n in notices %}
-            <div class="alert alert-{% if n.level == 'warning' %}warning{% else %}info{% endif %} py-2 mb-2 small"><i class="fas fa-{% if n.level == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ n.text }}</div>
-        {% endfor %}
-        {% if is_last_ss %}
-            <div class="alert alert-info py-2 mb-2 small"><i class="fas fa-info-circle"></i>
-                {% if line.period_type == 'Q1' %}Esta empresa descuenta la seguridad social en la segunda quincena: aquí salud y pensión quedan en cero.
-                {% else %}Esta empresa descuenta la seguridad social en la segunda quincena: salud y pensión se calculan sobre todo el mes (las dos quincenas).{% endif %}</div>
-        {% endif %}
+        {% for n in notices %}{% if n.level == 'warning' %}
+            <div class="alert alert-warning py-2 mb-2 small"><i class="fas fa-{% if n.level == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ n.text }}</div>
+        {% endif %}{% endfor %}
 
-        <div class="row g-3 mb-3">
-            <div class="col-6 col-md-4"><label class="form-label fw-bold">Empleado</label>
-                <div>{{ line.employee.names }}<br><small class="text-muted">{{ line.employee.dni }} · salario base ${{ line.employee.base_salary|floatformat:0|intcomma }}{% if line.employee.non_salary_amount %} + no salarial ${{ line.employee.non_salary_amount|floatformat:0|intcomma }}{% endif %}</small></div></div>
-            <div class="col-6 col-md-2"><label class="form-label fw-bold">Días del periodo</label>
-                <input type="number" class="form-control" id="lDays" min="1" max="{{ max_days }}" value="{{ line.days_worked }}" {% if not can_change %}disabled{% endif %}></div>
-            {% if can_change %}<div class="col-6 col-md-3 d-flex align-items-end"><button type="button" class="btn btn-primary w-100" id="btnSaveDays"><i class="fas fa-save"></i> Guardar días</button></div>{% endif %}
-            <div class="col-12 col-md-3"><label class="form-label fw-bold">IBC del periodo</label><div class="fs-5">${{ line.ibc|floatformat:0|intcomma }}</div></div>
+        <div class="ln-summary">
+            <div class="ln-box">
+                <span class="ln-label">Empleado</span>
+                <div class="ln-emp">
+                    <div class="ln-avatar"><i class="fas fa-user"></i></div>
+                    <div>
+                        <div class="ln-emp-name">{{ line.employee.names }}</div>
+                        <div class="ln-emp-meta">
+                            <span><i class="fas fa-id-card"></i> {{ line.employee.dni }}</span>
+                            <span><i class="fas fa-money-bill-wave"></i> Salario base ${{ line.employee.base_salary|floatformat:0|intcomma }}</span>
+                            {% if line.employee.non_salary_amount %}<span><i class="fas fa-plus"></i> No salarial ${{ line.employee.non_salary_amount|floatformat:0|intcomma }}</span>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="ln-box ln-days">
+                <label class="ln-label" for="lDays">Días del periodo</label>
+                <div class="input-group">
+                    <input type="number" class="form-control" id="lDays" min="1" max="{{ max_days }}" value="{{ line.days_worked }}" {% if not can_change %}disabled{% endif %}>
+                    <span class="input-group-text">de {{ max_days }}</span>
+                    {% if can_change %}<button type="button" class="btn btn-primary" id="btnSaveDays"><i class="fas fa-save"></i> Guardar</button>{% endif %}
+                </div>
+                <small>Días comerciales trabajados en {{ run.label }}.</small>
+            </div>
+            <div class="ln-box ln-ibc">
+                <span class="ln-label">IBC del periodo</span>
+                <div class="ln-ibc-value">${{ line.ibc|floatformat:0|intcomma }}</div>
+                <small>Base de salud y pensión.</small>
+            </div>
         </div>
 
         <div class="row g-3">
             <div class="col-lg-6">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="mb-0"><i class="fas fa-plus-circle text-success"></i> Devengados</h5>
-                    {% if can_change %}<button type="button" class="btn btn-sm btn-success" data-add="accrual"><i class="fas fa-plus"></i> Agregar</button>{% endif %}
-                </div>
-                <div class="table-responsive">
-                <table class="table table-sm table-bordered align-middle">
+                <div class="ln-panel">
+                    <div class="ln-panel-head">
+                        <h5><i class="fas fa-plus-circle text-success"></i> Devengados</h5>
+                        {% if can_change %}<button type="button" class="btn btn-sm btn-success" data-add="accrual"><i class="fas fa-plus"></i> Agregar</button>{% endif %}
+                    </div>
+                    <div class="table-responsive">
+                <table class="table table-sm align-middle">
                     <thead><tr><th>Concepto</th><th class="text-end">Valor</th><th style="width:90px"></th></tr></thead>
                     <tbody>
                     {% for c in accruals %}
@@ -69,17 +129,19 @@
                         </tr>
                     {% endfor %}
                     </tbody>
-                    <tfoot><tr class="table-light"><th>Total devengado</th><th class="text-end">${{ line.total_earned|floatformat:0|intcomma }}</th><th></th></tr></tfoot>
+                    <tfoot><tr class="ln-foot"><th>Total devengado</th><th class="text-end">${{ line.total_earned|floatformat:0|intcomma }}</th><th></th></tr></tfoot>
                 </table>
+                    </div>
                 </div>
             </div>
             <div class="col-lg-6">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="mb-0"><i class="fas fa-minus-circle text-danger"></i> Deducciones</h5>
-                    {% if can_change %}<button type="button" class="btn btn-sm btn-danger" data-add="deduction"><i class="fas fa-plus"></i> Agregar</button>{% endif %}
-                </div>
-                <div class="table-responsive">
-                <table class="table table-sm table-bordered align-middle">
+                <div class="ln-panel">
+                    <div class="ln-panel-head">
+                        <h5><i class="fas fa-minus-circle text-danger"></i> Deducciones</h5>
+                        {% if can_change %}<button type="button" class="btn btn-sm btn-danger" data-add="deduction"><i class="fas fa-plus"></i> Agregar</button>{% endif %}
+                    </div>
+                    <div class="table-responsive">
+                <table class="table table-sm align-middle">
                     <thead><tr><th>Concepto</th><th class="text-end">Valor</th><th style="width:90px"></th></tr></thead>
                     <tbody>
                     {% for c in deductions %}
@@ -98,18 +160,18 @@
                         </tr>
                     {% endfor %}
                     </tbody>
-                    <tfoot><tr class="table-light"><th>Total deducciones</th><th class="text-end">${{ deductions_total|floatformat:0|intcomma }}</th><th></th></tr></tfoot>
+                    <tfoot><tr class="ln-foot"><th>Total deducciones</th><th class="text-end">${{ deductions_total|floatformat:0|intcomma }}</th><th></th></tr></tfoot>
                 </table>
-                </div>
-                <div class="alert alert-success d-flex justify-content-between align-items-center mb-0">
-                    <b>Neto a pagar</b><span class="fs-4 fw-bold">${{ line.total_payable|floatformat:0|intcomma }}</span>
                 </div>
             </div>
         </div>
-        <p class="text-muted small mt-3 mb-0"><i class="fas fa-info-circle"></i>
-            Parámetros {{ params.year }} ({{ params.source }}): salario mínimo ${{ params.minimum_wage|floatformat:0|intcomma }}, auxilio de transporte ${{ params.transport_allowance|floatformat:0|intcomma }},
-            {{ params.monthly_hours|floatformat:"-2" }} horas al mes. Los conceptos «auto» se recalculan solos; los demás pueden corregirse.</p>
-
+        <div class="ln-net">
+            <div class="ln-part"><span>Total devengado</span><b class="text-success">${{ line.total_earned|floatformat:0|intcomma }}</b></div>
+            <div class="ln-op">−</div>
+            <div class="ln-part"><span>Total deducciones</span><b class="text-danger">${{ deductions_total|floatformat:0|intcomma }}</b></div>
+            <div class="ln-op">=</div>
+            <div class="ln-part ln-total"><span>Neto a pagar</span><b>${{ line.total_payable|floatformat:0|intcomma }}</b></div>
+        </div>
         <details class="mt-3">
             <summary class="fw-bold"><i class="fas fa-building"></i> Costo para la empresa por este empleado: aportes ${{ costs.total_contributions|floatformat:0|intcomma }} + provisiones ${{ costs.total_provisions|floatformat:0|intcomma }}</summary>
             <div class="row g-3 mt-1">

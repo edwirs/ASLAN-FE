@@ -11,17 +11,10 @@
 {% block content %}
 <div class="card card-outline card-info">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h3 class="card-title mb-0"><i class="fas fa-gift"></i> Prestaciones sociales: prima, cesantías e intereses</h3>
+        <h3 class="card-title mb-0"><i class="fas fa-gift"></i> Prestaciones sociales: prima, cesantías e intereses <span class="ayuda-modulo" data-titulo="Cómo se calculan"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template><p><b>Prima:</b> base × días del semestre ÷ 360; se paga con la nómina (a más tardar el 30 de junio y el 20 de diciembre).</p><p><b>Cesantías:</b> base × días del año ÷ 360; se <b>consignan al fondo</b> antes del 14 de febrero (no se pagan al empleado, salvo retiro).</p><p><b>Intereses:</b> 12 % anual sobre las cesantías; se <b>pagan al empleado</b> antes del 31 de enero.</p><p>La base incluye el auxilio de transporte (si lo recibe) y el promedio de lo variable. Todo valor se puede corregir antes de aplicarlo.</p><p>Prima e intereses van a la nómina. Las cesantías se consignan al fondo (descargue el Excel para el pago); solo se aplican a la nómina si se pagan directamente.</p><p>Los retiros se liquidan desde la liquidación del periodo (botón «Liquidar contrato»).</p></template></span></h3>
         <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a Nóminas</a>
     </div>
     <div class="card-body">
-        <div class="alert alert-info py-2 small">
-            <i class="fas fa-info-circle"></i> <b>Prima:</b> base × días del semestre ÷ 360, se paga con la nómina (a más tardar el 30 de junio y el 20 de diciembre).
-            <b>Cesantías:</b> base × días del año ÷ 360, se <b>consignan al fondo</b> antes del 14 de febrero (no se pagan al empleado, salvo retiro).
-            <b>Intereses:</b> 12 % anual sobre las cesantías, se <b>pagan al empleado</b> antes del 31 de enero. La base incluye el auxilio de transporte (si lo recibe) y el promedio de lo variable.
-            Todo valor se puede corregir antes de aplicarlo. Los retiros se liquidan desde la liquidación del periodo (botón «Liquidar contrato»).
-        </div>
-
         <div class="row g-2 align-items-end mb-3">
             <div class="col-md-3"><label class="form-label fw-bold mb-1">Prestación</label>
                 <select class="form-select" id="bKind"><option value="prima">Prima de servicios</option><option value="cesantias">Cesantías e intereses</option></select></div>
@@ -59,7 +52,6 @@
                 <button type="button" class="btn btn-outline-danger" id="btnUnapply"><i class="fas fa-undo"></i> Quitar de la liquidación</button>
                 <button type="button" class="btn btn-outline-primary" id="btnConsign"><i class="fas fa-university"></i> Marcar cesantías como consignadas</button>
             </div>
-            <div class="col-12 small text-muted">Prima e intereses van a la nómina. Las cesantías se consignan al fondo (descargue el Excel para el pago); solo se aplican a la nómina si se pagan directamente.</div>
         </div>
         {% endif %}
     </div>

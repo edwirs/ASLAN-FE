@@ -4,6 +4,19 @@ $(function () {
     enable_tooltip();
     function reload() { window.location.reload(); }
 
+    // Tabla de ausencias: mismo aspecto y controles que las demás tablas del sistema (datatables.css).
+    var table = $('#tblLeaves');
+    if ($.fn.DataTable) {
+        table.DataTable({
+            autoWidth: false,
+            destroy: true,
+            pageLength: 25,
+            order: [[2, 'desc']],
+            columnDefs: [{orderable: false, targets: [5, 6, 7]}],
+            drawCallback: function () { refreshTooltips(); }
+        });
+    }
+
     // Vista previa: cómo se reparten los días entre las quincenas.
     function preview() {
         var start = $('#lStart').val(), end = $('#lEnd').val();
@@ -25,7 +38,7 @@ $(function () {
             Swal.fire({icon: 'success', title: 'Ausencia registrada', text: 'Se aplicó a las liquidaciones en borrador.' + extra}).then(reload);
         });
     });
-    $('[data-delete]').on('click', function () {
+    table.on('click', '[data-delete]', function () {
         var id = $(this).data('delete');
         confirmAction('Se eliminará la ausencia y sus días se quitarán de las liquidaciones en borrador.', function () { post({action: 'delete', id: id}, reload); }, true);
     });

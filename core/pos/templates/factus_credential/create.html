@@ -7,10 +7,7 @@
 
 {% block form_fields %}
     {% if action == 'add' %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> Credencial de <b id="lblPurpose"></b> para el ambiente <b id="lblEnvironment"></b>.
-            Cada servicio tiene una credencial por ambiente (sandbox y producción).
-        </div>
+        <h6 class="fw-bold mb-3"><i class="fas fa-key text-primary"></i> Credencial de <b id="lblPurpose"></b> para el ambiente <b id="lblEnvironment"></b> <span class="ayuda-modulo ayuda-inline" data-titulo="Credenciales"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>Cada servicio tiene una credencial por ambiente (sandbox y producción).</template></span></h6>
     {% endif %}
     <div class="row g-3">
         <div class="col-md-6">

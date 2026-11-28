@@ -26,22 +26,27 @@
 
 {% block content %}
 <div class="card card-outline card-info">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="card-header">
         <h3 class="card-title mb-0"><i class="fas fa-table"></i> Grilla de novedades · {{ run.label }}
-            {% if run.status == 'closed' %}<span class="badge bg-success ms-2">Liquidada</span>{% else %}<span class="badge bg-warning text-dark ms-2">Borrador</span>{% endif %}</h3>
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a la liquidación</a>
-            <a href="{% url 'payroll_leaves' %}" class="btn btn-outline-secondary"><i class="fas fa-umbrella-beach"></i> Ausencias</a>
-            {% if can_change %}<button type="button" class="btn btn-outline-primary" id="btnCopyPrev"><i class="fas fa-copy"></i> Copiar del periodo anterior</button>{% endif %}
-            <div class="dropdown">
+            {% if run.status == 'closed' %}<span class="badge bg-success ms-2">Liquidada</span>{% else %}<span class="badge bg-warning text-dark ms-2">Borrador</span>{% endif %} <span class="ayuda-modulo" data-titulo="Cómo digitar"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template><p>Digite en la celda y pulse <b>Enter</b> (baja a la siguiente fila) o <b>Tab</b>; se guarda solo.</p><p>Horas y días se valoran con el salario del empleado.</p><p>En gris: viene de <a href="{% url 'payroll_leaves' %}">Ausencias</a> o tiene varios registros (se edita en el detalle del empleado).</p></template></span></h3>
+        <div style="float: right;">
+            <div class="dropdown d-inline-block">
                 <button class="btn btn-outline-dark dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"><i class="fas fa-columns"></i> Columnas</button>
-                <div class="dropdown-menu p-3" style="min-width:300px;max-height:60vh;overflow:auto">
+                <div class="dropdown-menu dropdown-menu-end p-3" style="min-width:300px;max-height:60vh;overflow:auto">
                     {% for group, cols in groups.items %}
                         <div class="fw-bold small text-muted mb-1 {% if not forloop.first %}mt-2{% endif %}">{{ group }}</div>
                         {% for col in cols %}<div class="form-check"><input class="form-check-input col-toggle" type="checkbox" id="ct{{ forloop.parentloop.counter }}_{{ forloop.counter }}" data-key="{{ col.key }}"><label class="form-check-label" for="ct{{ forloop.parentloop.counter }}_{{ forloop.counter }}">{{ col.label }}</label></div>{% endfor %}
                     {% endfor %}
                     <hr class="my-2"><button type="button" class="btn btn-sm btn-link p-0" id="btnResetCols">Restablecer columnas</button>
                 </div>
+            </div>
+            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a la liquidación</a>
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="fas fa-ellipsis"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    {% if can_change %}<li><button type="button" class="dropdown-item" id="btnCopyPrev"><i class="fas fa-copy fa-fw me-2 text-muted"></i>Copiar del periodo anterior</button></li>{% endif %}
+                    <li><a class="dropdown-item" href="{% url 'payroll_leaves' %}"><i class="fas fa-umbrella-beach fa-fw me-2 text-muted"></i>Ausencias</a></li>
+                </ul>
             </div>
         </div>
     </div>
@@ -52,8 +57,6 @@
             <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small">Deducciones</div><div class="fs-5 fw-bold text-danger" id="tileDed">${{ summary.deductions|floatformat:0|intcomma }}</div></div></div>
             <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100 bg-success text-white"><div class="small">Neto a pagar</div><div class="fs-5 fw-bold" id="tileNet">${{ summary.net|floatformat:0|intcomma }}</div></div></div>
         </div>
-        <p class="text-muted small mb-2"><i class="fas fa-keyboard"></i> Digite en la celda y pulse <b>Enter</b> (baja a la siguiente fila) o <b>Tab</b>; se guarda solo. Horas y días se valoran con el salario del empleado.
-            En gris: viene de <a href="{% url 'payroll_leaves' %}">Ausencias</a> o tiene varios registros (se edita en el detalle del empleado).</p>
 
         <div class="grid-wrap">
         <table class="grid">
