@@ -1,56 +1,79 @@
 {% extends 'body.html' %}
 {% load static humanize %}
 {% block assets %}
+    <link rel="stylesheet" href="{% static 'lib/datatables-1.10.25/css/dataTables.bootstrap5.min.css' %}"/>
+    <script src="{% static 'lib/datatables-1.10.25/js/jquery.dataTables.js' %}"></script>
+    <script src="{% static 'lib/datatables-1.10.25/js/dataTables.bootstrap5.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
     <script src="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.js' %}"></script>
     <script>const CAN_CHANGE = {{ can_change|yesno:"true,false" }}, EXPORT_URL = "{% url 'payroll_benefits_export' %}";</script>
     <script src="{% static 'payroll/js/common.js' %}?v=20261128i"></script>
-    <script src="{% static 'payroll/js/benefits.js' %}?v=20261128i"></script>
+    <script src="{% static 'payroll/js/benefits.js' %}?v=20261128k"></script>
 {% endblock %}
 
 {% block content %}
 <div class="card card-outline card-info">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="card-header">
         <h3 class="card-title mb-0"><i class="fas fa-gift"></i> Prestaciones sociales: prima, cesantías e intereses <span class="ayuda-modulo" data-titulo="Cómo se calculan"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template><p><b>Prima:</b> base × días del semestre ÷ 360; se paga con la nómina (a más tardar el 30 de junio y el 20 de diciembre).</p><p><b>Cesantías:</b> base × días del año ÷ 360; se <b>consignan al fondo</b> antes del 14 de febrero (no se pagan al empleado, salvo retiro).</p><p><b>Intereses:</b> 12 % anual sobre las cesantías; se <b>pagan al empleado</b> antes del 31 de enero.</p><p>La base incluye el auxilio de transporte (si lo recibe) y el promedio de lo variable. Todo valor se puede corregir antes de aplicarlo.</p><p>Prima e intereses van a la nómina. Las cesantías se consignan al fondo (descargue el Excel para el pago); solo se aplican a la nómina si se pagan directamente.</p><p>Los retiros se liquidan desde la liquidación del periodo (botón «Liquidar contrato»).</p></template></span></h3>
-        <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a Nóminas</a>
+        {# Acciones a la derecha, como en los demás módulos. #}
+        <div style="float: right;">
+            <a href="{{ list_url }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Volver a Nóminas</a>
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="fas fa-ellipsis"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><a class="dropdown-item" href="#" id="btnExport"><i class="fas fa-file-excel fa-fw me-2 text-muted"></i>Descargar Excel</a></li>
+                </ul>
+            </div>
+        </div>
     </div>
     <div class="card-body">
+        {# Qué se liquida #}
         <div class="row g-2 align-items-end mb-3">
             <div class="col-md-3"><label class="form-label fw-bold mb-1">Prestación</label>
                 <select class="form-select" id="bKind"><option value="prima">Prima de servicios</option><option value="cesantias">Cesantías e intereses</option></select></div>
             <div class="col-6 col-md-2"><label class="form-label fw-bold mb-1">Año</label>
                 <select class="form-select" id="bYear">{% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
-            <div class="col-6 col-md-2" id="boxSemester"><label class="form-label fw-bold mb-1">Semestre</label>
+            <div class="col-6 col-md-3" id="boxSemester"><label class="form-label fw-bold mb-1">Semestre</label>
                 <select class="form-select" id="bSemester"><option value="1" {% if semester == 1 %}selected{% endif %}>Enero – junio</option><option value="2" {% if semester == 2 %}selected{% endif %}>Julio – diciembre</option></select></div>
-            <div class="col-auto d-flex gap-2 flex-wrap">
-                {% if can_change %}<button type="button" class="btn btn-primary" id="btnCalc"><i class="fas fa-calculator"></i> Calcular</button>{% endif %}
-                <a href="#" class="btn btn-outline-secondary" id="btnExport"><i class="fas fa-file-excel"></i> Descargar Excel</a>
-            </div>
+            {% if can_change %}<div class="col-auto"><button type="button" class="btn btn-primary" id="btnCalc"><i class="fas fa-calculator"></i> Calcular</button></div>{% endif %}
         </div>
-        <div id="bDeadline" class="mb-2"></div>
+
+        {# Resumen #}
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small">Registros</div><div class="fs-4 fw-bold" id="tileCount">0</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100 bg-success text-white"><div class="small">Total a pagar</div><div class="fs-4 fw-bold" id="tileTotal">$0</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small">Estado</div><div id="tileStates" class="pt-1"></div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="text-muted small"><i class="fas fa-calendar-check text-primary"></i> Plazo legal</div><div id="tileDeadline" class="small fw-bold pt-1"></div></div></div>
+        </div>
         <div id="bNotes"></div>
 
-        <div class="table-responsive">
-        <table class="table table-bordered table-sm align-middle" id="tblBenefits">
-            <thead class="table-light"><tr>
-                <th style="width:30px"><input type="checkbox" id="chkAll"></th><th>Empleado</th><th>Prestación</th><th>Periodo</th><th class="text-center">Días</th>
+        <table class="table table-bordered align-middle" id="tblBenefits" style="width:100%;">
+            <thead><tr>
+                <th style="width:30px"><input type="checkbox" id="chkAll" aria-label="Seleccionar todo"></th><th>Empleado</th><th>Prestación</th><th>Periodo</th><th class="text-center">Días</th>
                 <th class="text-end">Base <i class="fas fa-info-circle text-muted" data-bs-toggle="tooltip" title="Salario base + promedio variable + auxilio de transporte"></i></th>
-                <th class="text-end" style="width:170px">Valor</th><th>Estado</th>
+                <th class="text-end" style="min-width:150px">Valor</th><th>Estado</th>
             </tr></thead>
             <tbody></tbody>
-            <tfoot><tr class="table-light"><th colspan="6" class="text-end">Total</th><th class="text-end" id="bTotal">$0</th><th></th></tr></tfoot>
         </table>
-        </div>
 
         {% if can_change %}
-        <div class="row g-2 align-items-end mt-2">
-            <div class="col-md-4"><label class="form-label fw-bold mb-1">Aplicar a la liquidación</label>
-                <select class="form-select" id="bRun"><option value="">Seleccione una liquidación en borrador...</option>
-                    {% for r in draft_runs %}<option value="{{ r.pk }}">{{ r.label }}</option>{% endfor %}</select></div>
-            <div class="col-auto d-flex gap-2 flex-wrap">
-                <button type="button" class="btn btn-success" id="btnApply"><i class="fas fa-share"></i> Aplicar lo seleccionado</button>
-                <button type="button" class="btn btn-outline-danger" id="btnUnapply"><i class="fas fa-undo"></i> Quitar de la liquidación</button>
-                <button type="button" class="btn btn-outline-primary" id="btnConsign"><i class="fas fa-university"></i> Marcar cesantías como consignadas</button>
+        {# Aplicar a una liquidación en borrador #}
+        <div class="border rounded p-3 mt-3 bg-body-tertiary">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5"><label class="form-label fw-bold mb-1">Aplicar a la liquidación</label>
+                    <select class="form-select" id="bRun"><option value="">Seleccione una liquidación en borrador...</option>
+                        {% for r in draft_runs %}<option value="{{ r.pk }}">{{ r.label }}</option>{% endfor %}</select></div>
+                <div class="col-auto d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-success" id="btnApply"><i class="fas fa-share"></i> Aplicar lo seleccionado</button>
+                    <div class="dropdown d-inline-block">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más opciones" title="Más opciones"><i class="fas fa-ellipsis"></i></button>
+                        <ul class="dropdown-menu shadow-sm">
+                            <li><button type="button" class="dropdown-item" id="btnUnapply"><i class="fas fa-undo fa-fw me-2 text-muted"></i>Quitar de la liquidación</button></li>
+                            <li><button type="button" class="dropdown-item" id="btnConsign"><i class="fas fa-university fa-fw me-2 text-muted"></i>Marcar cesantías como consignadas</button></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="col text-muted small" id="selInfo">Ninguna seleccionada</div>
             </div>
         </div>
         {% endif %}

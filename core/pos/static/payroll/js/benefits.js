@@ -1,6 +1,7 @@
 // Prestaciones sociales: prima, cesantías e intereses.
 var STATE_CLASS = {pending: 'bg-secondary', draft: 'bg-warning text-dark', paid: 'bg-success', consigned: 'bg-primary'};
 var rowsData = [];
+var table = null;   // DataTable de la tabla de prestaciones
 
 $(function () {
     toastr.options = {closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: '3500'};
@@ -11,9 +12,30 @@ $(function () {
 
     function deadline() {
         var p = params(), y = parseInt(p.year, 10), text;
-        if (p.kind === 'prima') { text = p.semester === '1' ? 'Pagar a más tardar el <b>30 de junio de ' + y + '</b>.' : 'Pagar a más tardar el <b>20 de diciembre de ' + y + '</b>.'; }
-        else { text = 'Intereses: pagar al empleado antes del <b>31 de enero de ' + (y + 1) + '</b>. Cesantías: consignar al fondo antes del <b>14 de febrero de ' + (y + 1) + '</b>.'; }
-        $('#bDeadline').html('<div class="alert alert-light border py-2 small mb-2"><i class="fas fa-calendar-check text-primary"></i> ' + text + '</div>');
+        if (p.kind === 'prima') { text = p.semester === '1' ? 'Pagar a más tardar el 30 de junio de ' + y : 'Pagar a más tardar el 20 de diciembre de ' + y; }
+        else { text = 'Intereses: pagar antes del 31 de enero de ' + (y + 1) + '<br>Cesantías: consignar antes del 14 de febrero de ' + (y + 1); }
+        $('#tileDeadline').html(text);
+    }
+
+    // Filas marcadas (de todas las páginas de la tabla, no solo de la visible).
+    function allChecks() { return table ? $(table.rows().nodes()).find('.chk') : $(); }
+    function selectedIds() { return allChecks().filter(':checked').map(function () { return this.value; }).get(); }
+    function updateSelection() {
+        var n = selectedIds().length;
+        $('#selInfo').text(n ? n + (n === 1 ? ' seleccionada' : ' seleccionadas') : 'Ninguna seleccionada');
+        var all = allChecks();
+        $('#chkAll').prop('checked', all.length > 0 && all.length === all.filter(':checked').length);
+    }
+
+    function renderSummary(total) {
+        $('#tileCount').text(rowsData.length);
+        $('#tileTotal').text(formatMoney(total));
+        var counts = {};
+        rowsData.forEach(function (r) { var k = r.state; counts[k] = counts[k] || {n: 0, name: r.state_name}; counts[k].n++; });
+        var html = Object.keys(counts).map(function (k) {
+            return '<span class="badge ' + (STATE_CLASS[k] || 'bg-secondary') + ' me-1">' + counts[k].n + ' · ' + esc(counts[k].name) + '</span>';
+        }).join('');
+        $('#tileStates').html(html || '<span class="text-muted small">—</span>');
     }
 
     function render() {
@@ -21,18 +43,27 @@ $(function () {
         rowsData.forEach(function (r) {
             total += r.amount;
             var amount = (CAN_CHANGE && r.editable)
-                ? '<div class="input-group input-group-sm"><span class="input-group-text">$</span><input type="number" class="form-control text-end amt" min="0" step="1000" data-id="' + r.id + '" data-saved="' + r.amount + '" value="' + r.amount + '"></div>'
+                ? '<div class="input-group input-group-sm"><span class="input-group-text">$</span><input type="number" class="form-control text-end amt" min="0" step="1000" data-id="' + r.id + '" data-saved="' + r.amount + '" value="' + Number(r.amount).toFixed(2) + '"></div>'
                 : formatMoney(r.amount);
             var base = r.kind === 'intereses' ? '<span class="text-muted">12 % anual</span>' :
                 '<span data-bs-toggle="tooltip" data-bs-html="true" title="Salario base ' + formatMoney(r.base_salary) + '<br>Variable promedio ' + formatMoney(r.variable) + '<br>Auxilio de transporte ' + formatMoney(r.transport) + '">' + formatMoney(r.base_total) + '</span>';
             var state = '<span class="badge ' + (STATE_CLASS[r.state] || 'bg-secondary') + '">' + esc(r.state_name) + '</span>' + (r.run ? '<div class="small text-muted">' + esc(r.run) + '</div>' : '') + (r.consigned_on ? '<div class="small text-muted">' + r.consigned_on + '</div>' : '');
             html += '<tr data-id="' + r.id + '"><td><input type="checkbox" class="chk" value="' + r.id + '"></td><td><b>' + esc(r.employee) + '</b>' + (r.fund && r.kind === 'cesantias' ? '<div class="small text-muted">' + esc(r.fund) + '</div>' : '') + '</td>' +
-                '<td>' + esc(r.kind_name) + (r.contract_end ? ' <span class="badge bg-dark">retiro</span>' : '') + '</td><td class="small">' + r.start + ' – ' + r.end + '</td><td class="text-center">' + r.days + '</td><td class="text-end">' + base + '</td><td class="text-end">' + amount + '</td><td>' + state + '</td></tr>';
+                '<td>' + esc(r.kind_name) + (r.contract_end ? ' <span class="badge bg-dark">retiro</span>' : '') + '</td><td class="small">' + r.start + ' – ' + r.end + '</td><td class="text-center">' + r.days + '</td>' +
+                '<td class="text-end" data-order="' + r.base_total + '">' + base + '</td><td class="text-end" data-order="' + r.amount + '">' + amount + '</td><td>' + state + '</td></tr>';
         });
-        $('#tblBenefits tbody').html(html || '<tr><td colspan="8" class="text-center text-muted py-3">Sin datos. Pulse «Calcular» para liquidar este periodo.</td></tr>');
-        $('#bTotal').text(formatMoney(total));
-        $('#chkAll').prop('checked', false);
-        enable_tooltip();
+        if (table) { table.destroy(); }
+        $('.tooltip').remove();
+        $('#tblBenefits tbody').html(html);
+        table = $('#tblBenefits').DataTable({
+            autoWidth: false,
+            pageLength: 25,
+            order: [[1, 'asc']],
+            columnDefs: [{orderable: false, targets: [0]}],
+            drawCallback: function () { refreshTooltips(); }
+        });
+        renderSummary(total);
+        updateSelection();
     }
 
     function load() {
@@ -40,8 +71,6 @@ $(function () {
         $('#boxSemester').toggle($('#bKind').val() === 'prima');
         post($.extend({action: 'list'}, params()), function (r) { rowsData = r.rows; $('#bNotes').empty(); render(); });
     }
-
-    function selectedIds() { return $('.chk:checked').map(function () { return this.value; }).get(); }
 
     $('#bKind, #bYear, #bSemester').on('change', load);
     $('#btnCalc').on('click', function () {
@@ -53,7 +82,14 @@ $(function () {
         });
     });
     $('#btnExport').on('click', function (e) { e.preventDefault(); var p = params(); window.location.href = EXPORT_URL + '?kind=' + p.kind + '&year=' + p.year + '&semester=' + p.semester; });
-    $('#chkAll').on('change', function () { $('.chk').prop('checked', this.checked); });
+    $('#chkAll').on('change', function () {
+        // Marca solo lo que cumple la búsqueda actual de la tabla.
+        if (!table) { return; }
+        var checked = this.checked;
+        $(table.rows({search: 'applied'}).nodes()).find('.chk').prop('checked', checked);
+        updateSelection();
+    });
+    $('#tblBenefits').on('change', '.chk', updateSelection);
 
     // Corregir el valor de una prestación antes de aplicarla.
     $('#tblBenefits').on('change', '.amt', function () {
