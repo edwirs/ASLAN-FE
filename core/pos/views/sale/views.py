@@ -13,6 +13,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.clickjacking import xframe_options_exempt
 
 from core.pos.forms import *
+from core.pos.salefe_import import IMPORTED_CATEGORY
 from core.pos.sale_deletion import delete_sale
 from core.reports.forms import ReportForm
 from core.pos.stock_lines import deduct_line, parse_quantity, resolve_lines
@@ -172,7 +173,7 @@ class SaleCreateView(GroupPermissionMixin, CreateView):
                 variants_in_stock = Q(uses_presentations=True, presentation_mode=Product.MODE_VARIANTS,
                                       presentations__is_active=True, presentations__stock__gt=0)
                 queryset = (Product.objects.filter(Q(stock__gt=0) | Q(is_service=True) | variants_in_stock)
-                            .exclude(id__in=ids).distinct().order_by('code'))
+                            .exclude(id__in=ids).exclude(category__name=IMPORTED_CATEGORY).distinct().order_by('code'))
                 if len(term):
                     # Coincidencia exacta en code
                     exact_matches = queryset.filter(code__iexact=term)

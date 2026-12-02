@@ -17,7 +17,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.conf import settings
 
-from core.pos import attachments, salefe_service
+from core.pos import attachments, salefe_import, salefe_service, taxes
 from core.pos.forms import *
 from core.pos.sale_deletion import delete_sale
 from core.pos.utilities import printer
@@ -55,6 +55,16 @@ class SaleFeListView(GroupPermissionMixin, FormView):
                     # Se edita solo mientras no esté validada ni tenga abonos
                     item['editable'] = not item['validated'] and not i.n_payments
                     data.append(item)
+            elif action == 'import_invoice':
+                if not request.user.has_perm('pos.import_electronic_invoice'):
+                    return JsonResponse({'error': 'No tiene permiso para importar facturas electrónicas.'}, status=403)
+                try:
+                    raw = json.loads(request.POST.get('payload', '{}'))
+                    data = salefe_import.import_invoice(raw, request.user)
+                except (ValueError, TypeError):
+                    data['error'] = 'Los datos enviados no son válidos.'
+                except salefe_service.SaleFeError as exc:
+                    data['error'] = str(exc)
             elif action == 'validate':
                 if not request.user.has_perm('pos.validate_electronic_invoice'):
                     return JsonResponse({'error': 'No tiene permiso para validar facturas electrónicas.'}, status=403)
@@ -133,6 +143,9 @@ class SaleFeListView(GroupPermissionMixin, FormView):
             'validate': user.has_perm('pos.validate_electronic_invoice'),
             'radian': user.has_perm('pos.radian_electronic_invoice'),
         }
+        if user.has_perm('pos.import_electronic_invoice'):
+            context['document_types'] = DocumentType.objects.filter(is_active=True)
+            context['import_taxes'] = [taxes.TAX_BY_KEY[key] for key in salefe_import.ALLOWED_TAXES]
         return context
 
 
@@ -189,7 +202,7 @@ class SaleFeCreateView(GroupPermissionMixin, CreateView):
                 
                 queryset = Product.objects.filter(
                     Q(stock__gt=0) | Q(is_service=True)
-                ).exclude(id__in=ids)
+                ).exclude(id__in=ids).exclude(category__name=salefe_import.IMPORTED_CATEGORY)
 
                 if len(term):
                     queryset = queryset.filter(

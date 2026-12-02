@@ -346,3 +346,49 @@ class PayrollGuideTests(SimpleTestCase):
         self.assertEqual(len(guide._basic_problems(bad)), 3)
         over = SimpleNamespace(salary=Decimal('1000000'), base_salary=Decimal('1200000'), start_date=date(2025, 1, 1))
         self.assertEqual(len(guide._basic_problems(over)), 1)
+
+
+class SaleFeImportTests(SimpleTestCase):
+    """Validación del formulario «Importar factura de otro proveedor» (no toca la base ni Factus)."""
+
+    CUFE = 'a1' * 48
+
+    def form(self, **changes):
+        data = {'number': 'fe 2680', 'cufe': self.CUFE, 'issue_date': '2026-06-16', 'expected_total': '1.550.000'.replace('.', ''),
+                'customer': {'document_code': '31', 'identification': '830.087.666-1', 'names': 'LA ASCENSION SA'},
+                'items': [{'name': 'Servicio funerario', 'quantity': '1', 'price': '1550000', 'tax': 'iva_excluido'}],
+                'payment': {'type': 'credit', 'due_date': '2026-07-16', 'method': 'cash'}}
+        data.update(changes)
+        return data
+
+    def parse(self, **changes):
+        from core.pos import salefe_import
+        return salefe_import.parse_form(self.form(**changes), today=date(2026, 12, 1))
+
+    def test_normalizes_number_and_nit(self):
+        data = self.parse()
+        self.assertEqual(data['number'], 'FE2680')
+        self.assertEqual(data['customer']['identification'], '830087666')   # sin puntos ni dígito de verificación
+        self.assertEqual(data['customer']['person_type'], 'juridica')
+        self.assertEqual(data['total'], Decimal('1550000.00'))
+        self.assertTrue(data['payment']['credit'])
+
+    def test_total_includes_tax_and_must_match(self):
+        data = self.parse(items=[{'name': 'x', 'quantity': '2', 'price': '100', 'tax': 'iva_19'}], expected_total='238')
+        self.assertEqual(data['total'], Decimal('238.00'))
+        with self.assertRaises(Exception) as ctx:
+            self.parse(expected_total='1549000')
+        self.assertIn('Los ítems suman', str(ctx.exception))
+        self.parse(expected_total='1550000.60')   # 1 peso de tolerancia, igual que Factus
+
+    def test_rejects_bad_cufe_number_and_dates(self):
+        for changes in ({'cufe': 'abc'}, {'cufe': 'z' * 96}, {'number': ''}, {'number': '2680-FE'}, {'issue_date': '2027-01-01'},
+                        {'issue_date': ''}, {'items': []}, {'payment': {'type': 'credit', 'due_date': '2026-05-01'}},
+                        {'payment': {'type': 'credit', 'due_date': ''}}):
+            with self.assertRaises(Exception, msg=str(changes)):
+                self.parse(**changes)
+
+    def test_cash_invoice_needs_no_due_date(self):
+        data = self.parse(payment={'type': 'fullpayment', 'method': 'transfer'})
+        self.assertFalse(data['payment']['credit'])
+        self.assertEqual(data['payment']['method'], 'transfer')

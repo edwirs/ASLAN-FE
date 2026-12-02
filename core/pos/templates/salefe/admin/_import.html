@@ -1,0 +1,190 @@
+{% load static l10n %}
+{# Panel lateral derecho («Configuraciones adicionales») y ventana para importar una factura emitida con otro proveedor. Lo maneja salefe/admin/js/import.js. #}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasFeTools" aria-labelledby="offcanvasFeToolsLabel" style="--bs-offcanvas-width: 320px;">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title fw-bold" id="offcanvasFeToolsLabel"><i class="fas fa-cog"></i> Configuraciones adicionales</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="d-grid gap-2">
+            <button type="button" class="btn btn-outline-primary text-start" id="btnFeOpenImport">
+                <i class="fas fa-file-import"></i> Importar factura de otro proveedor
+            </button>
+        </div>
+        <p class="text-muted small mt-3 mb-0">
+            Para hacer una nota crédito a una factura que se emitió con otro sistema (Siigo, Alegra…), primero hay que registrarla aquí.
+        </p>
+    </div>
+</div>
+
+<div class="modal fade" id="modalFeImport" tabindex="-1" aria-labelledby="modalFeImportLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="modalFeImportLabel">
+                    <i class="fas fa-file-import"></i> Importar factura de otro proveedor
+                    <span class="ayuda-modulo ayuda-inline" data-titulo="Cómo funciona" data-placement="bottom">
+                        <button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button>
+                        <template>
+                            Registra en Factus una factura que ya validó la DIAN con otro proveedor, <b>sin emitir un documento nuevo</b>, sin gastar
+                            consecutivo y sin enviarle correo al cliente. Después podrá hacerle una nota crédito.<br><br>
+                            Debe ser de la misma empresa (mismo NIT) y del mismo ambiente que sus credenciales de Factus. Digite los datos <b>tal cual
+                            salen en la factura</b>: Factus los compara con la DIAN y rechaza todo si el número, el cliente o el total no coinciden.
+                        </template>
+                    </span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formFeImport" autocomplete="off" novalidate>
+                    <h6 class="fw-bold mb-3">1. La factura</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label" for="impNumber">Número (con prefijo)</label>
+                            <input type="text" class="form-control" id="impNumber" placeholder="Ej. FE2680">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="impDate">Fecha de emisión</label>
+                            <input type="date" class="form-control" id="impDate">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="impTotal">Total a pagar ($)</label>
+                            <input type="text" inputmode="decimal" class="form-control" id="impTotal" placeholder="1550000">
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <div class="small" id="impTotalCheck"></div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="impCufe">
+                                CUFE
+                                <span class="ayuda-modulo ayuda-inline" data-titulo="¿Dónde está el CUFE?" data-placement="right">
+                                    <button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button>
+                                    <template>
+                                        El CUFE son 96 caracteres. No siempre se imprime en la factura, pero está en el <b>código QR</b>: al escanearlo abre
+                                        la página de la DIAN y en la dirección aparece <code>documentkey=…</code>; eso es el CUFE. También está en el XML
+                                        que envió el otro proveedor.
+                                    </template>
+                                </span>
+                            </label>
+                            <textarea class="form-control font-monospace" id="impCufe" rows="2" spellcheck="false" placeholder="96 caracteres"></textarea>
+                            <div class="form-text"><span id="impCufeCount">0</span>/96 caracteres</div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <h6 class="fw-bold mb-3">2. El cliente</h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label" for="impDocType">Tipo de documento</label>
+                            <select class="form-select" id="impDocType">
+                                {% for t in document_types %}
+                                    <option value="{{ t.code }}" {% if t.code == '31' %}selected{% endif %}>{{ t.abbreviation }} · {{ t.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="impIdent">Número de documento</label>
+                            <input type="text" class="form-control" id="impIdent" placeholder="Ej. 830087666 o 830.087.666-1">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="impNames">Nombre o razón social</label>
+                            <input type="text" class="form-control" id="impNames" maxlength="150">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="impPerson">Tipo de persona</label>
+                            <select class="form-select" id="impPerson">
+                                <option value="juridica">Jurídica</option>
+                                <option value="natural">Natural</option>
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="impAddress">Dirección <span class="text-muted">(opcional)</span></label>
+                            <input type="text" class="form-control" id="impAddress" maxlength="500">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="impEmail">Correo <span class="text-muted">(opcional)</span></label>
+                            <input type="email" class="form-control" id="impEmail" maxlength="50">
+                        </div>
+                    </div>
+
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">3. Los ítems</h6>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnImpAddItem"><i class="fas fa-plus"></i> Agregar ítem</button>
+                    </div>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm align-middle mb-0" id="tblImpItems">
+                            <thead>
+                            <tr>
+                                <th>Descripción</th>
+                                <th style="width: 110px;">Cantidad</th>
+                                <th style="width: 160px;">Valor unitario</th>
+                                <th style="width: 190px;">IVA</th>
+                                <th class="text-end" style="width: 140px;">Total</th>
+                                <th style="width: 44px;"></th>
+                            </tr>
+                            </thead>
+                            <tbody></tbody>
+                            <tfoot>
+                            <tr>
+                                <th colspan="4" class="text-end">Suma de los ítems</th>
+                                <th class="text-end" id="impItemsTotal">$0,00</th>
+                                <th></th>
+                            </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <template id="tplImpItem">
+                        <tr>
+                            <td><input type="text" class="form-control form-control-sm imp-name" maxlength="100"></td>
+                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm imp-qty" value="1"></td>
+                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm imp-price"></td>
+                            <td>
+                                <select class="form-select form-select-sm imp-tax">
+                                    {% for t in import_taxes %}
+                                        <option value="{{ t.key }}" data-rate="{{ t.rate|unlocalize }}">{{ t.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td class="text-end imp-line">$0,00</td>
+                            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger imp-remove" title="Quitar"><i class="fas fa-trash"></i></button></td>
+                        </tr>
+                    </template>
+
+                    <hr>
+                    <h6 class="fw-bold mb-3">4. El pago</h6>
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label" for="impPayType">Forma de pago</label>
+                            <select class="form-select" id="impPayType">
+                                <option value="fullpayment">Contado</option>
+                                <option value="credit">Crédito</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3" id="impDueWrap" hidden>
+                            <label class="form-label" for="impDue">Fecha de vencimiento</label>
+                            <input type="date" class="form-control" id="impDue">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="impPayMethod">Medio de pago</label>
+                            <select class="form-select" id="impPayMethod">
+                                <option value="cash">Efectivo</option>
+                                <option value="transfer">Transferencia / consignación</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="impObs">Observaciones <span class="text-muted">(opcional, máx. 500)</span></label>
+                            <textarea class="form-control" id="impObs" rows="2" maxlength="500"></textarea>
+                        </div>
+                    </div>
+                    <div class="alert alert-danger mt-3 mb-0" id="impError" hidden></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary" id="btnImpRun"><i class="fas fa-upload"></i> Importar a Factus</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="{% static 'salefe/admin/js/import.js' %}?v=20261201"></script>

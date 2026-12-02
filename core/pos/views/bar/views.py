@@ -11,6 +11,7 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, FormView, TemplateView
 
 from core.pos.forms import *
+from core.pos.salefe_import import IMPORTED_CATEGORY
 from core.pos.stock_lines import deduct_line, resolve_lines
 from core.pos.utilities import printer
 from core.reports.forms import ReportForm
@@ -185,7 +186,7 @@ class BarCreateView(GroupPermissionMixin, CreateView):
 
         context['products_grouped'] = product_data.values()
 
-        context['products'] = Product.objects.filter(Q(stock__gt=0) | Q(is_service=True)).order_by('id')
+        context['products'] = Product.objects.filter(Q(stock__gt=0) | Q(is_service=True)).exclude(category__name=IMPORTED_CATEGORY).order_by('id')
         # Solo los productos con presentaciones activas necesitan el selector en el POS.
         context['product_options'] = {
             p.pk: p.sale_options()

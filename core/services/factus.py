@@ -319,6 +319,69 @@ def create_invoice(sale, numbering_range_id, target_email=None):
         return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
 
 
+def import_invoice(sale, number, cufe):
+    """Registra en Factus una factura ya validada por la DIAN con otro proveedor (``POST /v2/bills/import``).
+
+    No genera un documento nuevo ni usa consecutivo propio, y Factus ignora el rango y el envío de correo. Solo exige
+    que el cuerpo coincida con la copia de la DIAN (número, identificación del cliente, tipo de documento y total con
+    1 peso de tolerancia). ``reference_code`` es el identificador propio y hace la llamada idempotente.
+    """
+    try:
+        config = _get_active_config()
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+
+    reference_code = f"import-{number}"
+    payment_detail = {
+        "payment_form": "2" if sale.typemethods == "credit" else "1",
+        "payment_method_code": "10" if sale.paymentmethod == "cash" else "42",
+        "reference_code": reference_code,
+        "amount": _as_money(sale.total),
+    }
+    if payment_detail["payment_form"] == "2":
+        if not sale.expiration_date:
+            return {"error": "La factura a crédito requiere fecha de vencimiento"}
+        payment_detail["due_date"] = sale.expiration_date.isoformat()
+
+    payload = {
+        "cufe": cufe,
+        "number": number,
+        "reference_code": reference_code,
+        "document": "01",
+        "operation_type": "10",
+        "payment_details": [payment_detail],
+        "customer": _build_customer_payload(sale.client, sale.client.email or ""),
+        "items": _build_items_payload(sale.saledetail_set.select_related("product"), sale.dscto, 0),
+    }
+    observation = (sale.description or "").strip()
+    if observation:
+        payload["observation"] = observation
+
+    try:
+        response = requests.post(
+            f"{config.api_url}/v2/bills/import",
+            json=payload,
+            headers={
+                "Authorization": f"Bearer {get_token(config)}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=REQUEST_TIMEOUT,
+        )
+        try:
+            body = response.json()
+        except ValueError:
+            body = response.text
+        if response.status_code == 409:
+            return _error_response(response, body, "Factus ya tiene una factura con ese número")
+        if not response.ok or not isinstance(body, dict) or body.get("status") == "Validation error":
+            return _error_response(response, body, "Factus rechazó la importación de la factura")
+        return body
+    except (requests.RequestException, KeyError) as exc:
+        logger.exception("No fue posible importar la factura %s en Factus", number)
+        return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
 def download_invoice_xml(bill_number):
     """
     Consume el endpoint de Factus para obtener el contenido XML

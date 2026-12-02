@@ -79,6 +79,7 @@ PERMISSIONS = {
         ('change_electronic_invoice', 'Editar facturas electrónicas (mientras no estén validadas)'),
         ('validate_electronic_invoice', 'Validar facturas electrónicas (enviarlas a la DIAN por Factus)'),
         ('radian_electronic_invoice', 'Consultar y registrar eventos RADIAN de facturas electrónicas'),
+        ('import_electronic_invoice', 'Importar facturas electrónicas emitidas con otro proveedor (para hacerles notas crédito)'),
         # Operaciones
         ('add_bar', 'Registrar ventas rápidas (barra)'),
         # Reportes
@@ -231,7 +232,8 @@ MENU = (
         Item('electronic_invoices', 'Facturas Electrónicas', 'sale_Fe_admin_list', 'pos.view_electronic_invoice',
              q('pos', 'view_electronic_invoice', 'add_electronic_invoice', 'delete_electronic_invoice',
                'print_electronic_invoice', 'download_electronic_invoice_pdf', 'resend_electronic_invoice_email',
-               'change_electronic_invoice', 'validate_electronic_invoice', 'radian_electronic_invoice')),
+               'change_electronic_invoice', 'validate_electronic_invoice', 'radian_electronic_invoice',
+               'import_electronic_invoice')),
         Item('credit_notes', 'Notas Crédito', 'credit_note_Fe_admin_list', 'pos.view_creditnote',
              q('pos', 'view_creditnote', 'add_creditnote', 'delete_creditnote',
                'print_creditnote', 'download_creditnote_pdf', 'resend_creditnote_email')),

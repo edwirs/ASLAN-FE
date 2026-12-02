@@ -15,6 +15,7 @@ from django.views.decorators.clickjacking import xframe_options_exempt
 from django.conf import settings
 
 from core.pos.forms import *
+from core.pos.salefe_import import IMPORTED_CATEGORY
 from core.reports.forms import ReportForm
 from core.security.mixins import GroupPermissionMixin
 from core.services.factus import create_credit_note, get_numbering_ranges, download_credit_note_pdf, delete_credit_note
@@ -339,7 +340,7 @@ class CreditNoteFeCreateView(GroupPermissionMixin, CreateView):
 
                 queryset = Product.objects.filter(
                     Q(stock__gt=0) | Q(is_service=True)
-                ).exclude(id__in=ids)
+                ).exclude(id__in=ids).exclude(category__name=IMPORTED_CATEGORY)
 
                 if len(term):
                     queryset = queryset.filter(

@@ -10,6 +10,7 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, FormView
 
 from core.pos.forms import *
+from core.pos.salefe_import import IMPORTED_CATEGORY
 from core.pos.utilities import printer
 from core.reports.forms import ReportForm
 from core.security.mixins import GroupPermissionMixin
@@ -96,7 +97,7 @@ class PriceCreateView(GroupPermissionMixin, CreateView):
                 ids = json.loads(request.POST['ids'])
                 data = []
                 term = request.POST['term']
-                queryset = Product.objects.filter(Q(stock__gt=0) | Q(is_service=True)).exclude(id__in=ids).order_by('name')
+                queryset = Product.objects.filter(Q(stock__gt=0) | Q(is_service=True)).exclude(id__in=ids).exclude(category__name=IMPORTED_CATEGORY).order_by('name')
                 if len(term):
                     queryset = queryset.filter(Q(name__icontains=term) | Q(code__icontains=term))
                     queryset = queryset[:10]

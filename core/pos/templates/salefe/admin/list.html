@@ -116,6 +116,16 @@
     </style>
 {% endblock %}
 
+{% block header_extra %}
+    {% if perms.pos.import_electronic_invoice %}
+        <button type="button" class="btn bg-transparent" style="color: var(--bs-body-color); border: 1px solid var(--bs-border-color);"
+                title="Configuraciones adicionales" aria-label="Configuraciones adicionales"
+                data-bs-toggle="offcanvas" data-bs-target="#offcanvasFeTools" aria-controls="offcanvasFeTools">
+            <i class="fas fa-cog"></i>
+        </button>
+    {% endif %}
+{% endblock %}
+
 {% block columns %}
     <th>Id</th>
     <th>N° Factura</th>
@@ -129,6 +139,9 @@
 
 {% block javascript_list %}
     {{ can|json_script:"can-data" }}
+    {% if perms.pos.import_electronic_invoice %}
+        {% include 'salefe/admin/_import.html' %}
+    {% endif %}
     <!-- Enviar la factura al correo: elegir a qué correo del cliente -->
     <div class="modal fade" tabindex="-1" id="myModalResendEmail">
         <div class="modal-dialog">

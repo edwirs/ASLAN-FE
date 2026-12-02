@@ -412,7 +412,7 @@ var sale = {
                 tr.find('input[name="pvp"]')
                     .TouchSpin({
                         min: 0,
-                        max: 9999999.99,
+                        max: 999999999.99,
                         step: priceBase >= 1000 ? 100 : 1,
                         decimals: priceBase % 1 !== 0 ? 2 : 0,
                         forcestepdivisibility: 'none'
