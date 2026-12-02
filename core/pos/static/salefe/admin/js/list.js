@@ -4,7 +4,7 @@ var select_paymentmethod;
 var select_transfermethods;
 var select_service_type;
 var input_cash, input_change;
-var CAN = {edit: false, validate: false, radian: false};
+var CAN = {edit: false, validate: false, radian: false, delete: false};
 try { CAN = JSON.parse(document.getElementById('can-data').textContent); } catch (e) { /* sin permisos extra */ }
 
 var sale = {
@@ -104,6 +104,11 @@ var sale = {
                             if (CAN.radian) {
                                 buttons += '<li><a class="dropdown-item" href="#" rel="radian" data-id="' + row.id + '" data-number="' + (row.factus_invoice_id || '') + '"><i class="fas fa-shield-halved text-success"></i>Eventos RADIAN</a></li>';
                             }
+                        }
+                        // Eliminar: solo mientras la factura no se haya enviado a la DIAN (después se corrige con una nota crédito)
+                        if (!validated && CAN['delete']) {
+                            if (row.editable && CAN.edit) { buttons += '<li><hr class="dropdown-divider"></li>'; }
+                            buttons += '<li><a class="dropdown-item text-danger" href="#" rel="delete" data-id="' + row.id + '"><i class="fas fa-trash text-danger"></i>Eliminar</a></li>';
                         }
                         buttons += '</ul></div></div>';
 
@@ -332,6 +337,28 @@ $(function () {
                     });
                 },
                 'cancel': function () {}
+            });
+        })
+        .on('click', 'a[rel="delete"]', function (e) {
+            e.preventDefault();
+            var id = $(this).data('id');
+            Swal.fire({
+                icon: 'warning', title: '¿Eliminar esta factura?',
+                text: 'Aún no se ha enviado a la DIAN. Se eliminará y el inventario de sus productos se devolverá. Esta acción no se puede deshacer.',
+                showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc3545'
+            }).then(function (result) {
+                if (!result.isConfirmed) { return; }
+                $.ajax({
+                    url: pathname + 'delete/' + id + '/', type: 'POST', headers: {'X-CSRFToken': csrftoken}, dataType: 'json',
+                    success: function (data) {
+                        if (data.error) { return Swal.fire({icon: 'error', title: 'No se pudo eliminar', text: data.error}); }
+                        toastr.success('Factura eliminada');
+                        tblSale.ajax.reload(null, false);
+                    },
+                    error: function () {
+                        Swal.fire({icon: 'error', title: 'No se pudo eliminar', text: 'No hubo respuesta del servidor.'});
+                    }
+                });
             });
         })
         .on('click', 'a[rel="radian"]', function (e) {

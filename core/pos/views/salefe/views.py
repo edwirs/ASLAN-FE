@@ -141,6 +141,7 @@ class SaleFeListView(GroupPermissionMixin, FormView):
         context['can'] = {
             'edit': user.has_perm('pos.change_electronic_invoice'),
             'validate': user.has_perm('pos.validate_electronic_invoice'),
+            'delete': user.has_perm('pos.delete_electronic_invoice'),
             'radian': user.has_perm('pos.radian_electronic_invoice'),
         }
         if user.has_perm('pos.import_electronic_invoice'):
@@ -388,8 +389,8 @@ class SaleFeDeleteView(GroupPermissionMixin, DeleteView):
     def post(self, request, *args, **kwargs):
         data = {}
         # GroupPermissionMixin solo revisa el permiso al abrir la pantalla; aquí se exige también al eliminar.
-        if not request.user.has_perm('pos.delete_sale'):
-            return JsonResponse({'error': 'No tienes permiso para hacer esto'}, status=403)
+        if not request.user.has_perm('pos.delete_electronic_invoice'):
+            return JsonResponse({'error': 'No tienes permiso para eliminar facturas electrónicas.'}, status=403)
         try:
             # Devuelve el stock y no permite eliminar si hay abonos, notas crédito o factura ya enviada a Factus.
             delete_sale(self.get_object().pk)

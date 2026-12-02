@@ -17,7 +17,7 @@ class SaleDeletionError(Exception):
 def check_can_delete(sale):
     if sale.salecreditpayment_set.exists():
         raise SaleDeletionError('La venta tiene abonos registrados. Elimine primero los abonos para poder eliminarla.')
-    if sale.factus_invoice_id:
+    if sale.factus_invoice_id or sale.factus_cufe:
         raise SaleDeletionError(
             f'La factura electrónica ya fue enviada a Factus (N° {sale.factus_invoice_id}) y no se puede eliminar. '
             'Debe corregirse con una nota crédito.')
