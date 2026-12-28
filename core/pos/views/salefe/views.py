@@ -12,7 +12,7 @@ from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, DeleteView, FormView, TemplateView
 from django.shortcuts import get_object_or_404, render
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.utils.decorators import method_decorator
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.conf import settings
@@ -46,7 +46,8 @@ class SaleFeListView(GroupPermissionMixin, FormView):
                 data = []
                 start_date = request.POST.get('start_date', '')
                 end_date = request.POST.get('end_date', '')
-                queryset = Sale.objects.filter(is_electronicinvoice=True).annotate(n_payments=Count('salecreditpayment'))
+                queryset = Sale.objects.filter(is_electronicinvoice=True).annotate(n_payments=Count('salecreditpayment')).prefetch_related(
+                    Prefetch('creditnote_set', queryset=CreditNote.objects.filter(is_active=True).order_by('id'), to_attr='notas_credito'))
                 if len(start_date) and len(end_date):
                     queryset = queryset.filter(date_joined__range=[start_date, end_date])
                 for i in queryset.order_by('-id'):
@@ -54,6 +55,9 @@ class SaleFeListView(GroupPermissionMixin, FormView):
                     item['validated'] = salefe_service.is_validated(i)
                     # Se edita solo mientras no esté validada ni tenga abonos
                     item['editable'] = not item['validated'] and not i.n_payments
+                    # Columna Notas: notas crédito de la factura (cada una abre su formato de impresión)
+                    item['credit_notes'] = [{'id': n.id, 'number': n.factus_credit_note_number or f'NC-{n.id}',
+                                             'validated': bool(n.factus_credit_note_number or n.factus_cufe)} for n in i.notas_credito]
                     data.append(item)
             elif action == 'import_invoice':
                 if not request.user.has_perm('pos.import_electronic_invoice'):

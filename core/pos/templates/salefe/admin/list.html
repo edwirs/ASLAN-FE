@@ -12,7 +12,8 @@
     <script src="{% static 'lib/bootstrap-daterangepicker-3.1/js/spanish.js' %}"></script>
     <script src="{% static 'lib/bootstrap-daterangepicker-3.1/js/daterangepicker.js' %}"></script>
     <link rel="stylesheet" href="{% static 'lib/bootstrap-daterangepicker-3.1/css/daterangepicker.css' %}"/>
-    <script src="{% static 'salefe/admin/js/list.js' %}?v=20261202"></script>
+    <script>var NOTAS_CREDITO_URL = '{% url 'credit_note_Fe_admin_print' 0 %}';</script>
+    <script src="{% static 'salefe/admin/js/list.js' %}?v=20261229"></script>
     <!-- Toastr CSS -->
     <link rel="stylesheet" href="{% static 'lib/adminlte-3.2.0/plugins/toastr/toastr.min.css' %}">
     <!-- Toastr JS -->
@@ -74,6 +75,17 @@
             font-size: 0.95rem;
         }
 
+        /* Columna Notas: ojo gris deshabilitado sin notas crédito; azul del logo con notas y ventanita con la lista */
+        .btn-notas { border: 0; background: transparent; width: 34px; height: 34px; border-radius: 50%; font-size: 1.05rem; color: #c4c9d0; line-height: 1; }
+        .btn-notas:disabled { cursor: not-allowed; opacity: .8; }
+        .btn-notas.activo { color: #2ab1ee; cursor: pointer; }
+        .btn-notas.activo:hover, .btn-notas.abierto { background: #e8f6fd; box-shadow: 0 2px 8px rgba(42, 177, 238, .25); }
+        .notas-pop { position: absolute; z-index: 1080; min-width: 130px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+                     box-shadow: 0 6px 20px rgba(0, 0, 0, .12); padding: 8px 12px 10px; }
+        .notas-pop-titulo { font-weight: 700; font-size: .85rem; color: #374151; margin-bottom: 6px; }
+        .notas-pop a { display: block; color: #2563eb; text-decoration: underline; padding: 3px 6px; font-weight: 500; }
+        .notas-pop a:hover { background: #eff6ff; border-radius: 4px; }
+
         /* Íconos de la columna Estado */
         .status-chip {
             display: inline-flex;
@@ -132,6 +144,7 @@
     <th>Cliente</th>
     <th>Fecha de registro</th>
     <th>Total</th>
+    <th>Notas</th>
     <th>Método de pago</th>
     <th>Estado</th>
     <th>Opciones</th>

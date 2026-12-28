@@ -38,16 +38,30 @@ var sale = {
                 {data: "client.names"},
                 {data: "date_joined"},
                 {data: "total"},
+                {data: "credit_notes"},
                 {data: "paymentmethod.name"},
                 {data: "factus_status"},
                 {data: "id"},
             ],
             columnDefs: [
                 {
-                    targets: [-4],
+                    targets: [-5],
                     class: 'text-center',
                     render: function (data, type, row) {
                         return '$' + parseFloat(data).toLocaleString('es-CL');
+                    }
+                },
+                {
+                    // Notas crédito: ojo gris deshabilitado si no tiene; azul si tiene (clic = ventanita con la lista)
+                    targets: [-4],
+                    class: 'text-center',
+                    orderable: false,
+                    render: function (data, type, row) {
+                        var n = (row.credit_notes || []).length;
+                        if (!n) {
+                            return '<button type="button" class="btn-notas" disabled title="Sin notas crédito"><i class="far fa-eye"></i></button>';
+                        }
+                        return '<button type="button" class="btn-notas activo" data-id="' + row.id + '" title="' + n + (n === 1 ? ' nota crédito' : ' notas crédito') + '"><i class="far fa-eye"></i></button>';
                     }
                 },
                 {
@@ -668,4 +682,25 @@ $(function () {
             return validate_text_box({'event': e, 'type': 'decimals'});
         });
 
+
+    // Ventanita de notas crédito de la columna Notas
+    var escNota = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
+    function cerrarNotas() { $('.notas-pop').remove(); $('.btn-notas.abierto').removeClass('abierto'); }
+    $(document).on('click', '.btn-notas.activo', function (e) {
+        e.stopPropagation();
+        var $b = $(this), abierto = $b.hasClass('abierto');
+        cerrarNotas();
+        if (abierto) { return; }
+        var row = tblSale.row($b.closest('tr')).data() || {};
+        var links = (row.credit_notes || []).map(function (x) {
+            return '<a href="' + NOTAS_CREDITO_URL.replace(/0\/$/, x.id + '/') + '" target="_blank" rel="noopener">' + escNota(x.number) + '</a>' +
+                (x.validated ? '' : ' <small class="text-muted">(sin validar)</small>');
+        }).join('');
+        var $pop = $('<div class="notas-pop"><div class="notas-pop-titulo">Notas crédito</div>' + links + '</div>').appendTo('body');
+        var o = $b.offset();
+        $pop.css({top: o.top + $b.outerHeight() + 4, left: Math.max(8, o.left + $b.outerWidth() / 2 - $pop.outerWidth() / 2)});
+        $b.addClass('abierto');
+    });
+    $(document).on('click', function (e) { if (!$(e.target).closest('.notas-pop').length) { cerrarNotas(); } });
+    $(window).on('resize scroll', cerrarNotas);
 });
