@@ -1178,7 +1178,8 @@ def download_support_file(kind, number, file_kind="pdf"):
     se devuelve tal cual.
     """
     try:
-        # Ruta documentada en v2 y, si Factus no la reconoce, la forma de v1 (/v1/<recurso>/download-pdf/<número>)
+        # Ruta documentada en v2 y, si Factus no la reconoce o no la tiene habilitada, la forma de v1
+        # (/v1/<recurso>/download-pdf/<número>)
         base = SUPPORT_PATHS[kind]["base"]
         rutas = (f"{base}/{number}/download-{file_kind}",
                  f"{base.replace('/v2/', '/v1/', 1)}/download-{file_kind}/{number}")
@@ -1188,7 +1189,8 @@ def download_support_file(kind, number, file_kind="pdf"):
             if response.ok:
                 break
             primera = primera or response
-            if response.status_code not in (404, 405):
+            # 403 "Version de API no disponible para esta empresa": la cuenta no tiene v2 para este recurso -> se prueba v1
+            if response.status_code not in (403, 404, 405):
                 break
         if not response.ok:
             fallo = _error_response(primera, message="Factus no entregó el archivo")
