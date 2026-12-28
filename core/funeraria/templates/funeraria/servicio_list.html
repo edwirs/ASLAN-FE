@@ -1,0 +1,28 @@
+{% extends 'list.html' %}
+{% load static %}
+{% block assets_list %}
+    <link rel="stylesheet" href="{% static 'funeraria/css/funeraria.css' %}?v=20261221">
+    <script>const CAN_CHANGE = {{ can_change|yesno:"true,false" }}, CAN_DELETE = {{ can_delete|yesno:"true,false" }};</script>
+    <script src="{% static 'funeraria/js/servicio_list.js' %}?v=20261221b"></script>
+{% endblock %}
+
+{% block content_list %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <select class="form-select w-auto" id="filtroTipo"><option value="">Todos los tipos</option>{% for k, n in tipos %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+        <select class="form-select w-auto" id="filtroEstado"><option value="">Todos los estados</option>{% for k, n in estados %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+    </div>
+{% endblock %}
+
+{% block columns %}
+    <th>Número</th>
+    <th>Fecha</th>
+    <th>Tipo</th>
+    <th>Cliente</th>
+    <th>Fallecido</th>
+    <th>Servicios</th>
+    <th>Sala</th>
+    <th>Estado</th>
+    <th>Acciones</th>
+{% endblock %}
+
+{% block javascript_list %}{% endblock %}

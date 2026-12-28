@@ -951,3 +951,244 @@ def format_factus_detail(detail):
 
     walk(detail)
     return "\n".join(dict.fromkeys(lines))
+
+
+# ------------------------------------------------------------------------------------------------
+# Documento soporte y nota de ajuste al documento soporte (Factus v2)
+# https://developers.factus.com.co/documentos-soporte/descripcion-de-campos/
+# https://developers.factus.com.co/notas-ajuste-documentos-soporte/descripcion-de-campos/
+# ------------------------------------------------------------------------------------------------
+# Rutas de Factus de cada documento: crear y validar, consultar/descargar (por número) y eliminar (por reference_code).
+SUPPORT_PATHS = {
+    "support": {"validate": "/v2/support-documents/validate", "base": "/v2/support-documents",
+                "delete": ("/v2/support-documents/reference/",), "label": "el documento soporte"},
+    # Factus documenta el borrado de notas de ajuste en /v1; se intenta primero /v2 por si ya lo publicaron.
+    "adjustment": {"validate": "/v2/adjustment-notes/validate", "base": "/v2/adjustment-notes",
+                   "delete": ("/v2/adjustment-notes/reference/", "/v1/adjustment-notes/reference/"),
+                   "label": "la nota de ajuste"},
+}
+# Medio de pago del sistema -> código DIAN que usa Factus (el mismo criterio de la factura electrónica)
+SUPPORT_PAYMENT_CODES = {"cash": "10"}
+
+
+def _support_provider_payload(client, email=None):
+    """Objeto ``provider`` del documento soporte (y de su nota de ajuste) a partir de un Client."""
+    document_code = str(getattr(client.document_type, "code", "") or "13")
+    is_company = client.person_type == "juridica"
+    identification = str(client.dni).replace("-", "").strip()
+    provider = {
+        "identification_document_code": document_code,
+        "identification": identification,
+        "legal_organization_code": "1" if is_company else "2",
+        "names": client.names,
+        "trade_name": client.commercial_name or client.names,
+        "address": client.address or "Sin dirección",
+        "country_code": "CO",
+    }
+    if document_code == "31":
+        provider["dv"] = client.dv or _nit_dv(identification)
+    if is_company:
+        provider["company"] = client.names
+    if client.municipality_id:
+        provider["municipality_code"] = client.municipality.codigo
+    mail = (email or client.email or "").strip()
+    if mail:
+        provider["email"] = mail
+    if client.mobile:
+        provider["phone"] = client.mobile
+    return provider
+
+
+def _support_items_payload(lines):
+    """``items`` del documento soporte: cada línea con su IVA (código 01, el único que admite) y sus retenciones."""
+    items = []
+    for line in lines:
+        info = taxes.TAX_BY_KEY.get(line.impuesto) or taxes.TAX_BY_KEY[taxes.LEGACY_NO_TAX]
+        tax = {"code": "01", "rate": _as_money(info.rate)}
+        if info.excluded:
+            tax.update({"rate": "0.00", "is_excluded": True})
+        item = {
+            "code_reference": line.codigo or str(line.producto_id or line.id),
+            "name": line.nombre,
+            "quantity": _as_money(line.cantidad),
+            "discount_rate": _as_money(line.descuento),
+            "price": _as_money(line.precio),
+            "unit_measure_code": "94",
+            "standard_code": "999",
+            "taxes": [tax],
+        }
+        withholdings = []
+        for entry in line.retenciones or []:
+            code, _, rate = str(entry).partition(":")
+            if code in taxes.RETENTION_RATES and rate:
+                withholdings.append({"code": code, "rate": _as_money(Decimal(rate))})
+        if withholdings:
+            item["withholding_taxes"] = withholdings
+        items.append(item)
+    return items
+
+
+def _support_payment_payload(document, reference_code):
+    payment = {
+        "payment_form": "2" if document.forma_pago == "credito" else "1",
+        "payment_method_code": SUPPORT_PAYMENT_CODES.get(document.medio_pago, "42"),
+        "reference_code": f"pago-{reference_code}",
+        "amount": _as_money(document.total),
+    }
+    if payment["payment_form"] == "2":
+        if not document.vencimiento:
+            raise ValueError("El pago a crédito requiere fecha de vencimiento.")
+        payment["due_date"] = document.vencimiento.isoformat()
+    return payment
+
+
+def _support_request(method, path, **kwargs):
+    config = _get_active_config()
+    headers = {"Authorization": f"Bearer {get_token(config)}", "Accept": "application/json"}
+    if "json" in kwargs:
+        headers["Content-Type"] = "application/json"
+    return requests.request(method, f"{config.api_url}{path}", headers=headers, timeout=REQUEST_TIMEOUT, **kwargs)
+
+
+def get_support_numbering_range(kind="support"):
+    """Rango activo y vigente del documento soporte (código 24) o de su nota de ajuste (25).
+
+    Devuelve el rango, ``{}`` si Factus no tiene uno identificable (se envía sin rango y Factus usa el único que haya) o
+    ``{"error": ...}``. Solo consulta: no reserva ni consume consecutivos.
+    """
+    response = get_numbering_ranges()
+    if "error" in response:
+        return response
+    data = response.get("data")
+    ranges = data if isinstance(data, list) else ((data or {}).get("data") or [])
+
+    def es_del_tipo(r):
+        name = _plain(r.get("document"))
+        code = str(r.get("document_code") or r.get("document_id") or "")
+        if kind == "adjustment":
+            return code == "25" or ("ajuste" in name and "soporte" in name)
+        return code == "24" or ("soporte" in name and "ajuste" not in name)
+
+    candidates = [r for r in ranges if es_del_tipo(r) and r.get("is_active", True) and not r.get("deleted_at")]
+    valid = [r for r in candidates if not r.get("is_expired")]
+    if candidates and not valid:
+        return {"error": "El rango de numeración de %s en Factus está vencido." % SUPPORT_PATHS[kind]["label"]}
+    return valid[0] if valid else {}
+
+
+def delete_support(kind, reference_code):
+    """Elimina en Factus un documento soporte o nota de ajuste que la DIAN NO ha validado (por su reference_code)."""
+    try:
+        last = None
+        for path in SUPPORT_PATHS[kind]["delete"]:
+            response = _support_request("DELETE", f"{path}{reference_code}")
+            if response.ok:
+                return {"success": True}
+            last = response
+            if response.status_code not in (404, 405):
+                return _error_response(response, message="Factus no permitió eliminar %s" % SUPPORT_PATHS[kind]["label"])
+        return {"success": True, "not_found": True} if last is not None and last.status_code == 404 else \
+            _error_response(last, message="Factus no permitió eliminar %s" % SUPPORT_PATHS[kind]["label"])
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except requests.RequestException as exc:
+        logger.exception("No fue posible eliminar %s %s en Factus", kind, reference_code)
+        return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
+def create_support(kind, document, reference_code, numbering_range_id=None, support_document_number=None):
+    """Crea y valida ante la DIAN un documento soporte (``kind='support'``) o una nota de ajuste (``'adjustment'``).
+
+    Si Factus responde 409 (ya tiene uno pendiente con ese reference_code, de un intento anterior que no se validó),
+    lo elimina y lo vuelve a enviar una vez.
+    """
+    try:
+        payload = {
+            "reference_code": reference_code,
+            "payment_details": [_support_payment_payload(document, reference_code)],
+            "provider": _support_provider_payload(document.proveedor),
+            "items": _support_items_payload(document.lineas.select_related("producto").order_by("id")),
+        }
+    except ValueError as exc:
+        return {"error": str(exc)}
+    if numbering_range_id:
+        payload["numbering_range_id"] = int(numbering_range_id)
+    observation = (document.observaciones or "").strip()
+    if observation:
+        payload["observation"] = observation[:500]
+    if kind == "adjustment":
+        payload["support_document_number"] = support_document_number
+        payload["correction_concept_code"] = str(document.concepto)
+
+    try:
+        for intento in (1, 2):
+            response = _support_request("POST", SUPPORT_PATHS[kind]["validate"], json=payload)
+            try:
+                body = response.json()
+            except ValueError:
+                body = response.text
+            if response.status_code == 409 and intento == 1:
+                borrado = delete_support(kind, reference_code)
+                if "error" in borrado:
+                    return _error_response(response, body, "Factus ya tiene %s pendiente con esa referencia y no se pudo "
+                                                           "reemplazar" % SUPPORT_PATHS[kind]["label"])
+                continue
+            if not response.ok or not isinstance(body, dict) or body.get("status") == "Validation error":
+                return _error_response(response, body, "Factus rechazó %s" % SUPPORT_PATHS[kind]["label"])
+            return body
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except requests.RequestException as exc:
+        logger.exception("No fue posible enviar %s %s a Factus", kind, reference_code)
+        return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
+
+
+def parse_support_response(body):
+    """Lo que interesa guardar de la respuesta de Factus: número, CUDS, QR, enlace público y rango."""
+    data = body.get("data", body) if isinstance(body, dict) else {}
+    document = data
+    for key in ("support_document", "adjustment_note", "document", "bill"):
+        if isinstance(data.get(key), dict) and data[key].get("number"):
+            document = data[key]
+            break
+    links = document.get("links") or data.get("links") or {}
+    numbering = data.get("numbering_range") or document.get("numbering_range") or {}
+    return {
+        "number": document.get("number"),
+        "cuds": document.get("cuds") or document.get("cude") or document.get("cufe") or "",
+        "validated": bool(document.get("is_validated", True)),
+        "qr": links.get("qr") or document.get("qr") or "",
+        "public_url": links.get("public_url") or "",
+        "prefix": numbering.get("prefix") or "",
+        "resolution": numbering.get("resolution_number") or "",
+        "errors": document.get("errors") or [],
+    }
+
+
+def download_support_file(kind, number, file_kind="pdf"):
+    """PDF o XML (bytes) de un documento soporte o nota de ajuste validado, o ``{"error": ...}``.
+
+    Factus entrega el archivo en Base64 (``pdf_base_64_encoded`` / ``xml_base_64_encoded``); si llega el binario directo,
+    se devuelve tal cual.
+    """
+    try:
+        response = _support_request("GET", f"{SUPPORT_PATHS[kind]['base']}/{number}/download-{file_kind}")
+        if not response.ok:
+            return _error_response(response, message="Factus no entregó el archivo")
+        if "json" not in response.headers.get("Content-Type", ""):
+            return response.content
+        body = response.json()
+        data = body.get("data", body) if isinstance(body, dict) else {}
+        encoded = None
+        for key in (f"{file_kind}_base_64_encoded", "pdf_base_64_encoded", "xml_base_64_encoded", "file", "content"):
+            if data.get(key):
+                encoded = data[key]
+                break
+        if not encoded:
+            return {"error": "Factus no devolvió el archivo"}
+        return base64.b64decode(encoded)
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        logger.exception("No fue posible descargar el %s de %s %s", file_kind, kind, number)
+        return {"error": "No fue posible descargar el archivo", "detail": str(exc)}

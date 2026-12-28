@@ -1,0 +1,221 @@
+{% extends 'body.html' %}
+{% load static %}
+{% block assets %}
+    <script src="{% static 'lib/select2-4.0.13/js/select2.min.js' %}"></script>
+    <script src="{% static 'lib/select2-4.0.13/js/i18n/es.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2.min.css' %}">
+    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2-bootstrap4.min.css' %}">
+    <link rel="stylesheet" href="{% static 'funeraria/css/funeraria.css' %}?v=20261221">
+    <script src="{% static 'funeraria/js/agenda.js' %}?v=20261221"></script>
+{% endblock %}
+
+{% block content %}
+    <div class="card card-outline card-info">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <h3 class="card-title mb-0 me-auto" style="font-size: 26px;">
+                <i class="fas {% if action == 'add' %}fa-plus{% else %}fa-edit{% endif %}"></i> {{ title }}
+                <span id="sfEstado" class="badge rounded-pill ms-1 align-middle" style="font-size:.8rem"></span>
+            </h3>
+            <a href="{{ list_url }}" class="btn btn-outline-secondary"><i class="fas fa-list"></i> Servicios registrados</a>
+        </div>
+        <div class="card-body">
+            <div id="sfFaltan" class="alert alert-warning py-2 d-none"></div>
+
+            <div class="sf-pasos" id="sfPasos">
+                <button type="button" class="sf-paso" data-paso="1"><span class="num">1</span><span>Tipo de servicio<small id="res1">Sin elegir</small></span></button>
+                <button type="button" class="sf-paso" data-paso="2"><span class="num">2</span><span>Cliente<small id="res2">Sin elegir</small></span></button>
+                <button type="button" class="sf-paso" data-paso="3"><span class="num">3</span><span>Fallecido<small id="res3">Sin datos</small></span></button>
+                <button type="button" class="sf-paso" data-paso="4"><span class="num">4</span><span>Servicios<small id="res4">Ninguno</small></span></button>
+            </div>
+
+            {# ---------------- Paso 1: tipo ---------------- #}
+            <section class="sf-panel" data-panel="1">
+                <h5 class="fw-bold mb-3">¿Qué tipo de servicio se va a recepcionar?</h5>
+                <div class="row g-3">
+                    <div class="col-md-4"><button type="button" class="sf-tipo" data-tipo="convenio"><i class="fas fa-handshake"></i><h5>Convenio</h5>
+                        <span class="text-muted">Servicio para una empresa o entidad con convenio. Se cobran las tarifas pactadas con ese cliente.</span></button></div>
+                    <div class="col-md-4"><button type="button" class="sf-tipo" data-tipo="particular"><i class="fas fa-user"></i><h5>Particular</h5>
+                        <span class="text-muted">Servicio que paga una persona. Parte de los servicios básicos y se le agregan los adicionales. También sirve para cotizar.</span></button></div>
+                    <div class="col-md-4"><button type="button" class="sf-tipo" data-tipo="plan_exequial" disabled><i class="fas fa-shield-heart"></i><h5>Plan exequial <span class="badge bg-secondary align-middle" style="font-size:.7rem">Próximamente</span></h5>
+                        <span class="text-muted">Servicio cubierto por un plan exequial.</span></button></div>
+                </div>
+            </section>
+
+            {# ---------------- Paso 2: cliente ---------------- #}
+            <section class="sf-panel d-none" data-panel="2">
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <label class="form-label fw-bold" id="lblCliente">Cliente</label>
+                        <div class="d-flex gap-2">
+                            <div class="flex-grow-1"><select id="selCliente" class="form-control" style="width:100%"></select></div>
+                            {% if can_add_client %}<button type="button" class="btn btn-outline-primary text-nowrap tipo-particular" id="btnNuevoCliente"><i class="fas fa-user-plus"></i> Nuevo</button>{% endif %}
+                        </div>
+                        <div class="form-text" id="ayudaCliente"></div>
+                        <div class="form-check form-switch mt-3 tipo-particular">
+                            <input class="form-check-input" type="checkbox" id="sinCliente">
+                            <label class="form-check-label" for="sinCliente"><b>No tengo el nombre del cliente</b> <span class="text-muted">· solo para cotizar cuánto costaría el servicio</span></label>
+                        </div>
+                    </div>
+                    <div class="col-lg-5 tipo-convenio">
+                        <label class="form-label fw-bold" for="solicitante">Quién llama a solicitar el servicio <span class="text-muted fw-normal">(opcional)</span></label>
+                        <input type="text" class="form-control" id="solicitante" maxlength="150" placeholder="Nombre de quien llama">
+                    </div>
+                </div>
+            </section>
+
+            {# ---------------- Paso 3: fallecido ---------------- #}
+            <section class="sf-panel d-none" data-panel="3">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold" for="fNombre">Nombre del fallecido <span class="text-danger" id="fNombreReq">*</span></label>
+                        <input type="text" class="form-control text-uppercase" id="fNombre" maxlength="150" autocomplete="off">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold" for="fTipoDoc">Tipo de documento</label>
+                        <select class="form-select" id="fTipoDoc"><option value="">Sin dato</option>
+                            {% for d in tipos_documento %}<option value="{{ d.id }}">{{ d.abbreviation }} · {{ d.name }}</option>{% endfor %}</select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold" for="fDocumento">Número de documento</label>
+                        <input type="text" class="form-control" id="fDocumento" maxlength="20" autocomplete="off">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Ciudad de fallecimiento</label>
+                        <select class="form-control sel-municipio" id="fCiudadFallecimiento" style="width:100%"></select>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold d-block">Sitio de fallecimiento</label>
+                        <div class="btn-group flex-wrap" role="group" id="fSitio">
+                            {% for clave, nombre in sitios %}
+                                <input type="radio" class="btn-check" name="sitio" id="sitio_{{ clave }}" value="{{ clave }}" autocomplete="off">
+                                <label class="btn btn-outline-primary" for="sitio_{{ clave }}">{{ nombre }}</label>
+                            {% endfor %}
+                        </div>
+                        <button type="button" class="btn btn-link btn-sm" id="btnSinSitio">Quitar</button>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Ciudad de velación</label>
+                        <select class="form-control sel-municipio" id="fCiudadVelacion" style="width:100%"></select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Ciudad de destino final</label>
+                        <select class="form-control sel-municipio" id="fCiudadDestino" style="width:100%"></select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-bold" for="observaciones">Observaciones <span class="text-muted fw-normal">(opcional)</span></label>
+                        <textarea class="form-control" id="observaciones" rows="2" maxlength="2000"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            {# ---------------- Paso 4: servicios ---------------- #}
+            <section class="sf-panel d-none" data-panel="4">
+                <div class="row g-3">
+                    <div class="col-lg-8">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <h5 class="fw-bold mb-0 me-auto" id="tituloServicios">Servicios</h5>
+                            <button type="button" class="btn btn-sm btn-outline-secondary tipo-particular" id="btnSoloBasicos"><i class="fas fa-rotate-left"></i> Solo básicos</button>
+                        </div>
+                        <div id="sinTarifas" class="alert alert-info d-none"></div>
+                        <div class="table-responsive">
+                            <table class="table table-sm sf-tabla mb-0" id="tablaServicios">
+                                <thead><tr><th style="width:34px"></th><th>Servicio</th><th class="text-end col-valor">Valor</th><th class="text-center">Cant.</th><th class="text-end col-valor">Subtotal</th><th>Sala</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card sf-resumen shadow-sm">
+                            <div class="card-body">
+                                <h6 class="fw-bold text-uppercase text-muted mb-2"><i class="fas fa-receipt"></i> Resumen</h6>
+                                <div id="resumenLineas"></div>
+                                <div id="resumenTotalFila"><hr class="my-2">
+                                <div class="d-flex justify-content-between align-items-end"><span class="fw-bold">Total</span><span class="total" id="resumenTotal">$ 0</span></div></div>
+                                <div class="small text-muted mt-1" id="resumenNota"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div class="card-footer d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary" id="btnAnterior"><i class="fas fa-arrow-left"></i> Anterior</button>
+            <span class="me-auto"></span>
+            <button type="button" class="btn btn-primary" id="btnSiguiente">Siguiente <i class="fas fa-arrow-right"></i></button>
+            <button type="button" class="btn btn-success" id="btnRegistrar"><i class="fas fa-save"></i> <span>Registrar</span></button>
+        </div>
+    </div>
+
+    {# ---------------- Ventana: asignar sala ---------------- #}
+    <div class="modal fade" id="modalSala" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-door-open"></i> Asignar sala · <span id="salaConcepto"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="agAntes" title="Días anteriores"><i class="fas fa-chevron-left"></i></button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="agHoy">Hoy</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="agDespues" title="Días siguientes"><i class="fas fa-chevron-right"></i></button>
+                    </div>
+                    <input type="date" class="form-control form-control-sm w-auto" id="agDesde">
+                    <select class="form-select form-select-sm w-auto" id="agDias"><option value="3">3 días</option><option value="7" selected>7 días</option><option value="14">14 días</option></select>
+                    <span class="small text-muted ms-auto"><i class="fas fa-hand-pointer"></i> Haz clic en el espacio libre de una sala para elegir el día y la hora de entrada.</span>
+                </div>
+                <div class="sf-agenda mb-3" id="agenda"></div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Sala</label>
+                        <div class="d-flex align-items-center gap-2"><span class="sf-punto" id="salaPunto" style="width:18px;height:18px"></span>
+                            <select class="form-select" id="salaSel"><option value="">Elige una sala</option></select></div>
+                    </div>
+                    <div class="col-md-3"><label class="form-label fw-bold" for="salaInicio">Entrada</label><input type="datetime-local" class="form-control" id="salaInicio"></div>
+                    <div class="col-md-3"><label class="form-label fw-bold" for="salaFin">Salida</label><input type="datetime-local" class="form-control" id="salaFin"></div>
+                    <div class="col-md-2"><div class="small text-muted" id="salaDuracion"></div></div>
+                </div>
+                <div class="alert alert-danger py-2 mt-3 mb-0 d-none" id="salaChoque"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnQuitarSala"><i class="fas fa-trash"></i> Quitar sala</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btnAsignarSala"><i class="fas fa-check"></i> Asignar sala</button>
+            </div>
+        </div></div>
+    </div>
+
+    {# ---------------- Ventana: cliente particular nuevo ---------------- #}
+    {% if can_add_client %}
+    <div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-user-plus"></i> Nuevo cliente particular</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-12"><label class="form-label fw-bold">Nombre completo *</label><input class="form-control text-uppercase" id="ncNombre" maxlength="150"></div>
+                    <div class="col-5"><label class="form-label fw-bold">Tipo de documento *</label>
+                        <select class="form-select" id="ncTipoDoc">{% for d in tipos_documento %}<option value="{{ d.id }}" {% if d.abbreviation == 'CC' %}selected{% endif %}>{{ d.abbreviation }}</option>{% endfor %}</select></div>
+                    <div class="col-7"><label class="form-label fw-bold">Número de documento *</label><input class="form-control" id="ncDni" maxlength="20"></div>
+                    <div class="col-6"><label class="form-label fw-bold">Teléfono</label><input class="form-control" id="ncMovil" maxlength="10"></div>
+                    <div class="col-6"><label class="form-label fw-bold">Email</label><input class="form-control" id="ncEmail" maxlength="50"></div>
+                </div>
+                <div class="form-text mt-2">Queda creado en Personas &gt; Clientes y clasificado como particular.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btnGuardarCliente"><i class="fas fa-save"></i> Crear cliente</button>
+            </div>
+        </div></div>
+    </div>
+    {% endif %}
+
+    <script>
+        const SF = {
+            servicio: {{ servicio_json|safe }},
+            tabla: {{ tabla_particular_json|safe }},
+            salas: {{ salas_json|safe }},
+            grupos: {{ grupos_json|safe }},
+            listUrl: "{{ list_url }}",
+        };
+    </script>
+    <script src="{% static 'funeraria/js/servicio_form.js' %}?v=20261221c"></script>
+{% endblock %}

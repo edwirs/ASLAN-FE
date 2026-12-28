@@ -1,0 +1,120 @@
+{% extends 'body.html' %}
+{% load static %}
+{% block assets %}
+    <script src="{% static 'lib/select2-4.0.13/js/select2.min.js' %}"></script>
+    <script src="{% static 'lib/select2-4.0.13/js/i18n/es.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2.min.css' %}">
+    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2-bootstrap4.min.css' %}">
+{% endblock %}
+
+{% block content %}
+    <div class="card card-outline card-info">
+        <div class="card-header"><h3 class="card-title mb-0"><i class="fas {% if action == 'add' %}fa-plus{% else %}fa-edit{% endif %}"></i> {{ title }}</h3></div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <label class="form-label fw-bold">Cliente *</label>
+                    <select id="selCliente" class="form-control" style="width:100%"></select>
+                    <div class="form-text">Busca por nombre o documento entre los clientes de Personas &gt; Clientes que aún no están clasificados.</div>
+                </div>
+                <div class="col-lg-6">
+                    <label class="form-label fw-bold d-block">Tipo de cliente *</label>
+                    <div class="btn-group" role="group">
+                        {% for k, n in tipos %}
+                            <input type="radio" class="btn-check" name="tipo" id="tipo_{{ k }}" value="{{ k }}" autocomplete="off">
+                            <label class="btn btn-outline-primary" for="tipo_{{ k }}">{{ n }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-md-4"><label class="form-label fw-bold" for="zona">Prestación en</label><input class="form-control" id="zona" maxlength="80" placeholder="Ej. FACATATIVA"></div>
+                <div class="col-md-6"><label class="form-label fw-bold" for="nota">Nota</label><input class="form-control" id="nota" maxlength="300"></div>
+                <div class="col-md-2 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="activo" checked><label class="form-check-label" for="activo">Activo</label></div></div>
+            </div>
+            <hr>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <h5 class="fw-bold mb-0 me-auto"><i class="fas fa-tags"></i> Tarifas por servicio
+                    <span class="ayuda-modulo ayuda-inline" data-titulo="Tarifas"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>
+                        El valor que se le cobra a este cliente por cada producto o servicio de <b>Bodega &gt; Productos</b>. Al recepcionar un servicio de <b>convenio</b> solo aparecen estos productos, con estos valores, y son los que se facturan al finalizar.<br>
+                        Los servicios <b>particulares</b> se cotizan con la tabla particular (<a href="{{ parametrizar_url }}" target="_blank">Parametrizar productos</a>).<br>
+                        ¿Falta un servicio? Créalo en <a href="{{ productos_url }}" target="_blank">Productos</a>. Si ocupa sala de velación, márcalo en Parametrizar productos.</template></span></h5>
+                <button type="button" class="btn btn-outline-primary btn-sm" id="btnAgregar"><i class="fas fa-plus"></i> Agregar servicio</button>
+            </div>
+            <table class="table table-sm align-middle" id="tablaTarifas">
+                <thead><tr><th>Producto o servicio</th><th style="width:220px" class="text-end">Valor</th><th style="width:60px"></th></tr></thead>
+                <tbody></tbody>
+                <tfoot><tr><td colspan="3" class="text-muted small" id="sinTarifas">Sin tarifas. Agrega los servicios que tiene pactados este cliente.</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="card-footer">
+            <button type="button" class="btn btn-primary" id="btnGuardar"><i class="fas fa-save"></i> Guardar</button>
+            <a href="{{ list_url }}" class="btn btn-danger"><i class="fas fa-times"></i> Cancelar</a>
+        </div>
+    </div>
+
+    <script>
+        $(function () {
+            var OBJ = {{ objeto_json|safe }};
+            var esc = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
+            var $cli = $('#selCliente').select2({
+                theme: 'bootstrap4', language: 'es', placeholder: 'Buscar cliente…', minimumInputLength: 0,
+                ajax: {url: pathname, type: 'POST', delay: 250, headers: {'X-CSRFToken': csrftoken},
+                    data: function (p) { return {action: 'buscar_clientes', term: p.term || ''}; },
+                    processResults: function (d) { return {results: Array.isArray(d) ? d : []}; }}
+            });
+
+            function fila(t) {
+                var $tr = $('<tr><td><select class="form-control sel-servicio" style="width:100%"></select></td>' +
+                    '<td><div class="input-group input-group-sm"><span class="input-group-text">$</span><input type="number" class="form-control text-end valor" min="0" step="1" value="' + (t ? Math.round(t.valor) : '') + '"></div></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger btn-quitar" title="Quitar"><i class="fas fa-times"></i></button></td></tr>');
+                $('#tablaTarifas tbody').append($tr);
+                var $sel = $tr.find('select').select2({
+                    theme: 'bootstrap4', language: 'es', placeholder: 'Buscar producto o servicio…',
+                    ajax: {url: pathname, type: 'POST', delay: 250, headers: {'X-CSRFToken': csrftoken},
+                        data: function (p) { return {action: 'productos', term: p.term || ''}; },
+                        processResults: function (d) { return {results: Array.isArray(d) ? d : []}; }}
+                });
+                if (t) {
+                    $sel.append(new Option(t.nombre + ' · ' + t.code + (t.activo ? '' : ' (inactivo)') + (t.usa_sala ? ' (sala)' : ''), t.servicio, true, true)).trigger('change');
+                }
+                $sel.on('select2:select', function (e) {   // sugiere el precio de venta del producto como valor inicial
+                    var $v = $tr.find('.valor');
+                    if ($v.val() === '' && e.params.data.pvp > 1) { $v.val(Math.round(e.params.data.pvp)); }
+                });
+                $('#sinTarifas').hide();
+                return $tr;
+            }
+
+            $('#btnAgregar').on('click', function () { fila(null).find('select').select2('open'); });
+            $('#tablaTarifas').on('click', '.btn-quitar', function () {
+                $(this).closest('tr').remove();
+                $('#sinTarifas').toggle(!$('#tablaTarifas tbody tr').length);
+            });
+
+            if (OBJ) {
+                $cli.append(new Option(OBJ.cliente.text, OBJ.cliente.id, true, true)).trigger('change');
+                $('#tipo_' + OBJ.tipo).prop('checked', true);
+                $('#zona').val(OBJ.zona); $('#nota').val(OBJ.nota); $('#activo').prop('checked', OBJ.activo);
+                OBJ.tarifas.forEach(fila);
+            } else {
+                $('#tipo_convenio').prop('checked', true);
+            }
+
+            $('#btnGuardar').on('click', function () {
+                var tarifas = [], ok = true;
+                $('#tablaTarifas tbody tr').each(function () {
+                    var s = $(this).find('.sel-servicio').val(), v = $(this).find('.valor').val();
+                    if (!s) { return; }
+                    if (v === '') { ok = false; }
+                    tarifas.push({servicio: parseInt(s, 10), valor: v || 0});
+                });
+                if (!ok) { message_error('Escribe el valor de cada servicio.'); return; }
+                var datos = {cliente: $cli.val(), tipo: $('input[name="tipo"]:checked').val(), zona: $('#zona').val(), nota: $('#nota').val(),
+                    activo: $('#activo').is(':checked'), tarifas: tarifas};
+                var fd = new FormData();
+                fd.append('action', 'save');
+                fd.append('datos', JSON.stringify(datos));
+                submit_with_formdata({params: fd, success: function () { location.href = "{{ list_url }}"; }});
+            });
+        });
+    </script>
+{% endblock %}

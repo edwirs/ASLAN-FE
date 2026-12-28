@@ -66,6 +66,8 @@ TENANT_APPS = [
     'core.pos',
     'core.catalogs',
     'core.production',
+    'core.funeraria',
+    'core.documentos',
 ]
 
 DJANGO_APPS = [

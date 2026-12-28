@@ -1,0 +1,8 @@
+{% extends 'list.html' %}
+{% block assets_list %}{% include 'documentos/_list_assets.html' %}
+    <script>var LISTA = {tipo: 'nota', nombre: 'nota de ajuste'};</script>{% endblock %}
+{% block content_list %}{% include 'documentos/_list_rango.html' %}{% endblock %}
+{% block columns %}
+    <th>Id</th><th>N° Nota</th><th>Documento soporte</th><th>Proveedor</th><th>Fecha</th><th>Motivo</th><th>Total</th><th>Estado</th><th>Opciones</th>
+{% endblock %}
+{% block javascript_list %}{% include 'documentos/_list_extra.html' %}{% endblock %}

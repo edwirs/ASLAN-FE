@@ -11,9 +11,11 @@ from django.utils import timezone
 
 TZ_NEGOCIO = ZoneInfo('America/Bogota')
 
-MODULOS = ('restaurante', 'facturacion_electronica', 'nomina', 'nomina_electronica')
+MODULOS = ('restaurante', 'facturacion_electronica', 'nomina', 'nomina_electronica', 'servicio_funerario', 'documentos_soporte')
 NOMBRE_MODULO = {'restaurante': 'Restaurante (mesas y cocina)', 'facturacion_electronica': 'Facturación electrónica', 'nomina': 'Nómina',
-                 'nomina_electronica': 'Nómina electrónica', 'factus': 'Facturación o nómina electrónica (credenciales Factus)'}
+                 'nomina_electronica': 'Nómina electrónica', 'servicio_funerario': 'Servicio funerario',
+                 'documentos_soporte': 'Documentos soporte y notas de ajuste',
+                 'factus': 'Facturación, nómina electrónica o documentos soporte (credenciales Factus)'}
 
 # Ítems del menú lateral (clave en core/security/registry.py) que pertenecen a cada módulo.
 ITEMS_DE_MODULO = {
@@ -21,17 +23,21 @@ ITEMS_DE_MODULO = {
     'facturacion_electronica': {'electronic_invoices', 'credit_notes'},
     'nomina': {'employees', 'employee_transactions', 'payroll'},
     'nomina_electronica': set(),   # sin ítem propio: es una pestaña dentro de «Nóminas»
+    'servicio_funerario': {'funeral_services', 'funeral_room_agenda', 'funeral_clients', 'funeral_catalog', 'funeral_rooms'},
+    'documentos_soporte': {'support_documents', 'adjustment_notes'},
 }
 # Ítems y pantallas que sirven a VARIOS módulos: se muestran si la empresa tiene contratado al menos uno de ellos.
-# (Las credenciales de Factus las usan la facturación electrónica y la nómina electrónica.)
-ITEMS_COMPARTIDOS = {'factus_credentials': ('facturacion_electronica', 'nomina_electronica')}
-MODULOS_COMPARTIDOS = {'factus': ('facturacion_electronica', 'nomina_electronica')}
+# (Las credenciales de Factus las usan la facturación electrónica, la nómina electrónica y los documentos soporte.)
+ITEMS_COMPARTIDOS = {'factus_credentials': ('facturacion_electronica', 'nomina_electronica', 'documentos_soporte')}
+MODULOS_COMPARTIDOS = {'factus': ('facturacion_electronica', 'nomina_electronica', 'documentos_soporte')}
 # Nombres de URL (core/pos/urls.py) que pertenecen a cada módulo: por prefijo, o exactos.
 PREFIJOS_DE_MODULO = {
     'restaurante': ('table_', 'order_', 'kitchen_'),
     'facturacion_electronica': ('sale_Fe_', 'credit_note_'),
     'nomina': ('employee_transaction_', 'payroll_'),
     'nomina_electronica': ('epayroll_',),
+    'servicio_funerario': ('funeraria_',),
+    'documentos_soporte': ('documentos_',),
     'factus': ('factus_credential_',),
 }
 EXACTOS_DE_MODULO = {
@@ -39,6 +45,8 @@ EXACTOS_DE_MODULO = {
     'facturacion_electronica': {'get_sale_Fe', 'update_sale_Fe'},
     'nomina': {'employee_list', 'employee_create', 'employee_update', 'employee_delete', 'employee_salary'},
     'nomina_electronica': set(),
+    'servicio_funerario': set(),
+    'documentos_soporte': set(),
     'factus': set(),
 }
 

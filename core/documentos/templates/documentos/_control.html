@@ -1,0 +1,14 @@
+<div class="col-12">
+    <div class="card card-custom p-3 bg-white mb-0">
+        <div class="form-section-title"><i class="fas fa-hashtag me-1"></i> Control de Documento</div>
+        <div class="row">
+            <div class="col-12 col-lg-4 mb-3 mb-lg-0"><label class="form-label label-dark"><i class="far fa-calendar-alt me-1"></i>Fecha de registro:</label>
+                <input type="date" class="form-control" id="docFecha" value="{% now 'Y-m-d' %}" readonly></div>
+            <div class="col-12 col-lg-4 mb-3 mb-lg-0"><label class="form-label label-dark"><i class="fas fa-list-ol me-1"></i>Rango de numeración:</label>
+                <input type="text" class="form-control" id="docRango" readonly value="Consultando a Factus..."></div>
+            <div class="col-12 col-lg-4"><label class="form-label label-dark"><i class="fas fa-receipt me-1"></i>Consecutivo:</label>
+                <input type="text" class="form-control" id="docConsecutivo" readonly value="..."></div>
+            <div class="col-12 mt-2"><small class="text-muted" id="docRangoAyuda">Es la numeración que sigue en Factus. Se confirma al validar (opción «Validar» del listado).</small></div>
+        </div>
+    </div>
+</div>

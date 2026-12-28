@@ -160,6 +160,24 @@ PERMISSIONS = {
         ('download_electronicpayroll', 'Descargar el PDF y el XML de nóminas electrónicas'),
     ],
 
+    # Servicio funerario
+    'funeraria.ServicioFunerario': crud('servicio_funerario', 'servicios funerarios'),
+    'funeraria.ClienteFunerario': crud('clientefunerario', 'clientes de convenio y particulares (tipo y tarifas)'),
+    'funeraria.ProductoFunerario': crud('productofunerario', 'la parametrización funeraria de productos (tabla particular y salas)'),
+    'funeraria.Sala': crud('sala', 'salas de velación') + [('view_agenda_sala', 'Ver la agenda de salas de velación')],
+
+    # Documentos soporte (compras a no obligados a facturar) y notas de ajuste
+    'documentos.DocumentoSoporte': crud('documentosoporte', 'documentos soporte') + [
+        ('validate_documentosoporte', 'Validar documentos soporte (enviarlos a la DIAN por Factus)'),
+        ('download_documentosoporte', 'Ver y descargar el PDF y el XML de documentos soporte'),
+        ('print_documentosoporte', 'Imprimir documentos soporte'),
+    ],
+    'documentos.NotaAjuste': crud('notaajuste', 'notas de ajuste', ('view', 'add', 'delete')) + [
+        ('validate_notaajuste', 'Validar notas de ajuste (enviarlas a la DIAN por Factus)'),
+        ('download_notaajuste', 'Ver y descargar el PDF y el XML de notas de ajuste'),
+        ('print_notaajuste', 'Imprimir notas de ajuste'),
+    ],
+
     # Configuraciones
     'pos.Company': [
         ('view_company', 'Ver los datos de la empresa'),
@@ -273,6 +291,26 @@ MENU = (
              crud_q('pos', 'payroll', ('view', 'add', 'change', 'delete')) + q('pos', 'close_payroll', 'print_payroll', 'settings_payroll', 'benefits_payroll')
              + crud_q('pos', 'electronicpayroll')
              + q('pos', 'send_electronicpayroll', 'adjust_electronicpayroll', 'download_electronicpayroll')),
+    )),
+    Section('Documentos', 'fas fa-file-contract', (
+        Item('support_documents', 'Documentos soporte', 'documentos_soporte_list', 'documentos.view_documentosoporte',
+             crud_q('documentos', 'documentosoporte') + q('documentos', 'validate_documentosoporte', 'download_documentosoporte',
+                                                           'print_documentosoporte')),
+        Item('adjustment_notes', 'Notas de ajuste', 'documentos_nota_list', 'documentos.view_notaajuste',
+             crud_q('documentos', 'notaajuste', ('view', 'add', 'delete')) + q('documentos', 'validate_notaajuste',
+                                                                              'download_notaajuste', 'print_notaajuste')),
+    )),
+    Section('Servicio funerario', 'fas fa-dove', (
+        Item('funeral_services', 'Servicios', 'funeraria_servicio_list', 'funeraria.view_servicio_funerario',
+             crud_q('funeraria', 'servicio_funerario')),
+        Item('funeral_room_agenda', 'Agenda de salas', 'funeraria_agenda', 'funeraria.view_agenda_sala',
+             q('funeraria', 'view_agenda_sala')),
+        Item('funeral_clients', 'Convenios y tarifas', 'funeraria_cliente_list', 'funeraria.view_clientefunerario',
+             crud_q('funeraria', 'clientefunerario')),
+        Item('funeral_catalog', 'Parametrizar productos', 'funeraria_producto_list', 'funeraria.view_productofunerario',
+             crud_q('funeraria', 'productofunerario')),
+        Item('funeral_rooms', 'Salas de velación', 'funeraria_sala_list', 'funeraria.view_sala',
+             crud_q('funeraria', 'sala')),
     )),
     Section('Reportes', 'fas fa-chart-pie', (
         Item('report_sales', 'Totales', 'sale_report', 'pos.report_sales_menu',

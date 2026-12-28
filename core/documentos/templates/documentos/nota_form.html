@@ -1,0 +1,50 @@
+{% extends 'form.html' %}
+{% load static %}
+{% block assets_form %}{% include 'documentos/_form_assets.html' %}{% endblock %}
+
+{% block form_fields %}
+<div class="row g-2">
+    <div class="col-12">
+        <div class="card card-custom p-3 bg-white mb-0">
+            <div class="form-section-title"><i class="fas fa-file-alt me-1"></i> Tipo de Registro</div>
+            <div class="row">
+                <div class="col-12 col-lg-4 mb-3 mb-lg-0"><label class="form-label label-dark">Tipo Documento:</label>
+                    <input type="text" class="form-control" readonly value="Nota de Ajuste al Documento Soporte"></div>
+                <div class="col-12 col-lg-8"><label class="form-label label-dark" for="notaConcepto">Motivo de la nota de ajuste:</label>
+                    <select class="form-select" id="notaConcepto">
+                        {% for k, n in conceptos %}<option value="{{ k }}" {% if k == concepto_anulacion %}selected{% endif %}>{{ n }}</option>{% endfor %}
+                    </select></div>
+            </div>
+        </div>
+    </div>
+    {% include 'documentos/_control.html' %}
+    <div class="col-12">
+        <div class="card card-custom p-3 bg-white mb-0">
+            <div class="form-section-title"><i class="fas fa-file-invoice me-1"></i> Documento Soporte Referenciado</div>
+            <div class="row">
+                <div class="col-12 col-lg-6 mb-3 mb-lg-0"><label class="form-label label-dark" for="buscarDocumento">Número de documento soporte o proveedor:</label>
+                    <div class="input-group"><span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                        <input class="form-control" id="buscarDocumento" placeholder="Escriba el número, el nombre o la identificación del proveedor" autocomplete="off"></div></div>
+                <div class="col-12 col-lg-6"><label class="form-label label-dark" for="docCuds">CUDS:</label>
+                    <input class="form-control" id="docCuds" readonly></div>
+            </div>
+        </div>
+    </div>
+    {% include 'documentos/_proveedor.html' %}
+    {% include 'documentos/_lineas.html' %}
+    {% include 'documentos/_pago.html' %}
+</div>
+{% endblock %}
+
+{% block buttons %}
+    <button type="submit" class="btn btn-primary px-4 shadow-sm" id="btnRegistrar"><i class="fas fa-file-invoice-dollar me-1"></i> Registrar Nota de Ajuste</button>
+    <a href="{{ list_url }}" class="btn btn-danger px-4 shadow-sm"><i class="fas fa-times me-1"></i> Cancelar</a>
+{% endblock %}
+
+{% block content_form_before %}
+    <script>
+        var DOC = {tipo: 'nota', anulacion: '{{ concepto_anulacion }}', inicial: {{ inicial_json|safe }}, impuestos: {{ impuestos_json|safe }},
+                   retenciones: {{ retenciones_json|safe }}, retencionNombres: {{ retencion_nombres_json|safe }}};
+    </script>
+    <script src="{% static 'documentos/js/documento_form.js' %}?v=20261228e"></script>
+{% endblock %}

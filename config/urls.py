@@ -32,6 +32,8 @@ urlpatterns = [
     path('user/', include('core.user.urls')),
     path('catalogs/', include('core.catalogs.urls')),
     path('production/', include('core.production.urls')),
+    path('funeraria/', include('core.funeraria.urls')),
+    path('documentos/', include('core.documentos.urls')),
 ]
 
 if settings.DEBUG:

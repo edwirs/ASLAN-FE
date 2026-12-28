@@ -1,0 +1,48 @@
+{% extends 'body.html' %}
+{% load static %}
+{% block assets %}
+    <link rel="stylesheet" href="{% static 'funeraria/css/funeraria.css' %}?v=20261221">
+    <script src="{% static 'funeraria/js/agenda.js' %}?v=20261221"></script>
+{% endblock %}
+
+{% block content %}
+    <div class="card card-outline card-info">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <h3 class="card-title mb-0 me-auto" style="font-size: 26px;"><i class="fas fa-calendar-days"></i> {{ title }}</h3>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary" id="agAntes" title="Días anteriores"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" class="btn btn-outline-secondary" id="agHoy">Hoy</button>
+                <button type="button" class="btn btn-outline-secondary" id="agDespues" title="Días siguientes"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <input type="date" class="form-control w-auto" id="agDesde">
+            <select class="form-select w-auto" id="agDias"><option value="3">3 días</option><option value="7" selected>7 días</option><option value="14">14 días</option><option value="31">31 días</option></select>
+        </div>
+        <div class="card-body">
+            <div class="sf-agenda" id="agenda"></div>
+            <div class="sf-ag-leyenda mt-2 text-muted"><span><span class="sf-ag-ahora position-static d-inline-block" style="height:12px;vertical-align:middle"></span> Ahora</span><span>Pasa el cursor sobre una reserva para ver el detalle{% if can_open %}; haz clic para abrir el servicio{% endif %}.</span></div>
+        </div>
+    </div>
+    <script>
+        $(function () {
+            var desde = new Date(); desde.setHours(0, 0, 0, 0);
+            var agenda = new AgendaSalas(document.getElementById('agenda'), {
+                onAbrir: function (r) { {% if can_open %}location.href = r.url;{% endif %} }
+            });
+            function cargar() {
+                var dias = parseInt($('#agDias').val(), 10), d = AgendaSalas.aTexto(desde).slice(0, 10);
+                $('#agDesde').val(d);
+                $.ajax({url: pathname, type: 'POST', dataType: 'json', headers: {'X-CSRFToken': csrftoken}, data: {action: 'agenda', desde: d, dias: dias}})
+                    .done(function (r) { if (r.error) { message_error(r.error); return; } agenda.pintar(r, desde, dias); });
+            }
+            $('#agAntes, #agDespues').on('click', function () {
+                var dias = parseInt($('#agDias').val(), 10);
+                desde = new Date(desde.getTime() + (this.id === 'agAntes' ? -1 : 1) * Math.max(Math.floor(dias / 2), 1) * 864e5);
+                cargar();
+            });
+            $('#agHoy').on('click', function () { desde = new Date(); desde.setHours(0, 0, 0, 0); cargar(); });
+            $('#agDesde').on('change', function () { if (this.value) { desde = AgendaSalas.aFecha(this.value + 'T00:00'); cargar(); } });
+            $('#agDias').on('change', cargar);
+            cargar();
+        });
+    </script>
+{% endblock %}

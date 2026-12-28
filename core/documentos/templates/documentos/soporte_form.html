@@ -1,0 +1,41 @@
+{% extends 'form.html' %}
+{% load static widget_tweaks %}
+{% block assets_form %}{% include 'documentos/_form_assets.html' %}{% endblock %}
+
+{% block form_fields %}
+<div class="row g-2">
+    <div class="col-12 d-none" id="docErrorDian"><div class="alert alert-danger mb-0" id="docErrorDianTxt"></div></div>
+    {% include 'documentos/_control.html' %}
+    {% include 'documentos/_proveedor.html' with buscar_proveedor=True %}
+    {% include 'documentos/_lineas.html' %}
+    {% include 'documentos/_pago.html' %}
+</div>
+{% endblock %}
+
+{% block buttons %}
+    <button type="submit" class="btn btn-primary px-4 shadow-sm" id="btnRegistrar"><i class="fas fa-save me-1"></i> Registrar</button>
+    <a href="{{ list_url }}" class="btn btn-danger px-4 shadow-sm"><i class="fas fa-times me-1"></i> Cancelar</a>
+{% endblock %}
+
+{% block content_form_before %}
+    {% if can_add_client %}
+    <div class="modal fade" tabindex="-1" id="modalCliente">
+        <div class="modal-dialog"><form class="form" id="frmCliente" autocomplete="off"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fa fa-plus"></i> Nuevo registro de un cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body"><div class="container-fluid">
+                {% for field in frmClient.visible_fields %}
+                    <div class="mb-3"><label class="form-label fw-bold">{{ field.label }}:</label>{{ field|add_class:'form-control' }}</div>
+                {% endfor %}
+            </div></div>
+            <div class="modal-footer"><div class="container-fluid"><div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Guardar registro</button></div></div></div>
+        </div></form></div>
+    </div>
+    {% endif %}
+    <script>
+        var DOC = {tipo: 'soporte', documento: {{ documento_json|safe }}, impuestos: {{ impuestos_json|safe }},
+                   retenciones: {{ retenciones_json|safe }}, retencionNombres: {{ retencion_nombres_json|safe }}};
+    </script>
+    <script src="{% static 'documentos/js/documento_form.js' %}?v=20261228e"></script>
+{% endblock %}

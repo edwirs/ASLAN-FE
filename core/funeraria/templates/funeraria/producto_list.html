@@ -1,0 +1,159 @@
+{% extends 'list.html' %}
+{% load static %}
+{% block assets_list %}
+    <script src="{% static 'lib/select2-4.0.13/js/select2.min.js' %}"></script>
+    <script src="{% static 'lib/select2-4.0.13/js/i18n/es.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2.min.css' %}">
+    <link rel="stylesheet" href="{% static 'lib/select2-4.0.13/css/select2-bootstrap4.min.css' %}">
+    <link rel="stylesheet" href="{% static 'funeraria/css/funeraria.css' %}?v=20261221">
+{% endblock %}
+
+{% block header_extra %}
+    {% if can_add %}<button type="button" class="btn btn-primary" id="btnNuevo"><i class="fa-solid fa-plus"></i> Parametrizar producto</button>{% endif %}
+    <a href="{{ productos_url }}" class="btn btn-outline-primary"><i class="fas fa-boxes"></i> Ir a Productos</a>
+{% endblock %}
+
+{% block content_list %}
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <div class="alert alert-light border py-2 small d-flex flex-wrap gap-3 align-items-center mb-0" id="totalesParticular"></div>
+        <span class="ayuda-modulo ayuda-inline" data-titulo="Parametrizar productos"><button type="button" class="btn-ayuda" aria-label="Ayuda"><i class="fa-solid fa-question"></i></button><template>
+            Los servicios son los productos de <b>Bodega &gt; Productos</b>: un solo catálogo para todo el sistema. Aquí solo se marca lo que el módulo funerario necesita saber de ellos:<br>
+            · <b>Tabla particular</b>: si es <b>básico</b> (se marca solo al cotizar un particular) o <b>adicional</b>. Los del grupo <b>destino final</b> se eligen aparte, uno solo.<br>
+            · <b>Ocupa sala</b>: al elegirlo en una recepción pide asignar una sala de velación (convenio o particular).<br>
+            El valor particular es el <b>precio de venta</b> del producto y el costo, su <b>precio de compra</b>. Los valores de convenio se ponen en Convenios y tarifas.</template></span>
+    </div>
+{% endblock %}
+
+{% block columns %}
+    <th>Producto</th>
+    <th>Grupo</th>
+    <th>Tabla particular</th>
+    <th>Precio de venta</th>
+    <th>Precio de compra</th>
+    <th>Sala</th>
+    <th>Producto</th>
+    <th>Acciones</th>
+{% endblock %}
+
+{% block javascript_list %}
+    <div class="modal fade" id="modalProducto" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-sliders"></i> <span id="mpTitulo">Parametrizar producto</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="mpId">
+                <div class="row g-2">
+                    <div class="col-12"><label class="form-label fw-bold">Producto o servicio *</label><select class="form-control" id="mpProducto" style="width:100%"></select>
+                        <div class="form-text">De Bodega &gt; Productos. Si no existe, créalo allá primero.</div></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Grupo</label><select class="form-select" id="mpGrupo">{% for k, n in grupos %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Tabla particular</label><select class="form-select" id="mpTabla">{% for k, n in tabla %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+                        <div class="form-text" id="mpTablaAyuda"></div></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Orden en la tabla</label><input type="number" class="form-control" id="mpOrden" min="0"></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Precio de venta</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control text-end" id="mpPvp" min="0" step="1" {% if not can_prices %}disabled{% endif %}></div></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Precio de compra (costo)</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control text-end" id="mpPrice" min="0" step="1" {% if not can_prices %}disabled{% endif %}></div></div>
+                    <div class="col-md-4 d-flex align-items-end"><div class="form-text mb-2">{% if can_prices %}Se guardan en el producto.{% else %}Tu perfil no puede editar productos.{% endif %}</div></div>
+                    <div class="col-md-4 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="mpSala"><label class="form-check-label" for="mpSala">Ocupa una sala de velación</label></div></div>
+                    <div class="col-md-4"><label class="form-label fw-bold">Horas de sala por defecto</label><input type="number" class="form-control" id="mpHoras" min="1" max="720"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="mpGuardar"><i class="fas fa-save"></i> Guardar</button>
+            </div>
+        </div></div>
+    </div>
+    <script>
+        $(function () {
+            var CAN_CHANGE = {{ can_change|yesno:"true,false" }}, CAN_DELETE = {{ can_delete|yesno:"true,false" }}, CAN_PRICES = {{ can_prices|yesno:"true,false" }};
+            var esc = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
+            var pesos = function (v) { return '$ ' + Math.round(v || 0).toLocaleString('es-CO'); };
+            var modal = new bootstrap.Modal(document.getElementById('modalProducto'));
+            var $prod = $('#mpProducto').select2({theme: 'bootstrap4', language: 'es', placeholder: 'Buscar producto o servicio…', dropdownParent: $('#modalProducto'),
+                ajax: {url: pathname, type: 'POST', delay: 250, headers: {'X-CSRFToken': csrftoken},
+                    data: function (p) { return {action: 'productos', term: p.term || '', actual: $prod.val() || ''}; },
+                    processResults: function (d) { return {results: Array.isArray(d) ? d : []}; }}});
+            $prod.on('select2:select', function (e) { $('#mpPvp').val(Math.round(e.params.data.pvp)); $('#mpPrice').val(Math.round(e.params.data.price)); });
+
+            var tabla = $('#data').DataTable({
+                autoWidth: false, destroy: true, deferRender: true, ordering: false, pageLength: 100,
+                ajax: {url: pathname, type: 'POST', headers: {'X-CSRFToken': csrftoken}, data: {action: 'search'}, dataSrc: function (d) { totales(d); return d; }},
+                columns: [{data: 'nombre'}, {data: 'grupo_nombre'}, {data: 'tabla_particular'}, {data: 'precio_particular'}, {data: 'costo'}, {data: 'usa_sala'}, {data: 'activo'}, {data: 'id'}],
+                columnDefs: [
+                    {targets: [0], render: function (d, t, r) { return esc(d) + ' <span class="text-muted small">· ' + esc(r.producto.code) + '</span>'; }},
+                    {targets: [1], render: function (d) { return esc(d); }},
+                    {targets: [2], render: function (d, t, r) {
+                        if (r.grupo === 'destino') { return '<span class="badge bg-dark">Destino final</span>'; }
+                        return d === 'basico' ? '<span class="badge sf-badge-basico">Básico</span>' : (d === 'adicional' ? '<span class="badge sf-badge-adicional">Adicional</span>' : '<span class="text-muted">No está</span>');
+                    }},
+                    {targets: [3, 4], class: 'text-end text-nowrap', render: function (d) { return pesos(d); }},
+                    {targets: [5], render: function (d, t, r) { return d ? '<i class="fas fa-door-open text-primary"></i> ' + r.horas_sala + ' h' : ''; }},
+                    {targets: [6], class: 'text-center', render: function (d) { return d ? '<span class="badge bg-success rounded-pill">Activo</span>' : '<span class="badge bg-danger rounded-pill">Inactivo</span>'; }},
+                    {targets: [7], class: 'text-center text-nowrap', render: function () {
+                        var b = '';
+                        if (CAN_CHANGE) { b += '<button type="button" class="btn btn-warning btn-sm btn-editar" title="Editar"><i class="fas fa-edit"></i></button> '; }
+                        if (CAN_DELETE) { b += '<button type="button" class="btn btn-danger btn-sm btn-eliminar" title="Quitar parametrización"><i class="fas fa-trash"></i></button>'; }
+                        return b;
+                    }}
+                ]
+            });
+
+            function totales(lista) {
+                var basico = 0;
+                lista.forEach(function (c) { if (c.activo && c.tabla_particular === 'basico' && c.grupo !== 'destino') { basico += c.precio_particular; } });
+                var html = '<span><i class="fas fa-calculator text-primary"></i> Tabla particular · servicios básicos: <b>' + pesos(basico) + '</b></span>';
+                lista.filter(function (c) { return c.activo && c.grupo === 'destino'; }).forEach(function (c) {
+                    html += '<span>Básicos + ' + esc(c.nombre.toLowerCase()) + ': <b>' + pesos(basico + c.precio_particular) + '</b></span>';
+                });
+                $('#totalesParticular').html(html);
+            }
+
+            function ajustar() {
+                var destino = $('#mpGrupo').val() === 'destino';
+                $('#mpTabla').prop('disabled', destino);
+                $('#mpTablaAyuda').text(destino ? 'El destino final se elige aparte al cotizar (uno solo).' : 'Los básicos se marcan solos al cotizar un particular.');
+                $('#mpHoras').prop('disabled', !$('#mpSala').is(':checked'));
+            }
+            $('#mpGrupo, #mpSala').on('change', ajustar);
+
+            function abrir(c) {
+                $('#mpTitulo').text(c ? 'Editar parametrización' : 'Parametrizar producto');
+                $('#mpId').val(c ? c.id : '');
+                $prod.empty();
+                if (c) { $prod.append(new Option(c.nombre + ' · ' + c.producto.code, c.producto.id, true, true)); }
+                $prod.trigger('change');
+                $('#mpGrupo').val(c ? c.grupo : 'funerario');
+                $('#mpTabla').val(c ? c.tabla_particular : 'adicional');
+                $('#mpOrden').val(c ? c.orden : 0);
+                $('#mpPvp').val(c ? Math.round(c.precio_particular) : '');
+                $('#mpPrice').val(c ? Math.round(c.costo) : '');
+                $('#mpSala').prop('checked', c ? c.usa_sala : false);
+                $('#mpHoras').val(c ? c.horas_sala : 24);
+                ajustar();
+                modal.show();
+            }
+
+            $('#btnNuevo').on('click', function () { abrir(null); });
+            $('#data').on('click', '.btn-editar', function () { abrir(tabla.row($(this).closest('tr')).data()); });
+            $('#data').on('click', '.btn-eliminar', function () {
+                var r = tabla.row($(this).closest('tr')).data();
+                dialog_action({title: 'Quitar parametrización', type: 'red', cancel: function () {},
+                    content: '¿Quitar <b>' + esc(r.nombre) + '</b> de la tabla particular y de las salas? El producto sigue en Productos.',
+                    success: function () {
+                        $.ajax({url: pathname, type: 'POST', data: {action: 'delete', id: r.id}, dataType: 'json', headers: {'X-CSRFToken': csrftoken}})
+                            .done(function (res) { if (res.error) { message_error(res.error); return; } tabla.ajax.reload(); });
+                    }});
+            });
+            $('#mpGuardar').on('click', function () {
+                $.ajax({url: pathname, type: 'POST', dataType: 'json', headers: {'X-CSRFToken': csrftoken}, data: {
+                    action: 'save', id: $('#mpId').val(), producto: $prod.val() || '', grupo: $('#mpGrupo').val(), tabla_particular: $('#mpTabla').val(),
+                    orden: $('#mpOrden').val(), usa_sala: $('#mpSala').is(':checked'), horas_sala: $('#mpHoras').val(),
+                    pvp: CAN_PRICES ? $('#mpPvp').val() : '', price: CAN_PRICES ? ($('#mpPrice').val() || 0) : ''
+                }}).done(function (res) {
+                    if (res.error) { message_error(res.error); return; }
+                    modal.hide();
+                    tabla.ajax.reload(null, false);
+                });
+            });
+        });
+    </script>
+{% endblock %}

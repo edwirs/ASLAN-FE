@@ -27,6 +27,8 @@ class Client(TenantMixin):
     modulo_facturacion_electronica = models.BooleanField(default=True, verbose_name='Módulo Facturación electrónica')
     modulo_nomina = models.BooleanField(default=True, verbose_name='Módulo Nómina')
     modulo_nomina_electronica = models.BooleanField(default=False, verbose_name='Módulo Nómina electrónica')
+    modulo_servicio_funerario = models.BooleanField(default=False, verbose_name='Módulo Servicio funerario')
+    modulo_documentos_soporte = models.BooleanField(default=False, verbose_name='Módulo Documentos soporte')
     auto_create_schema = True
 
     def __str__(self):

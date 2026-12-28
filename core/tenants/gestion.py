@@ -163,17 +163,24 @@ def ingresos_del_mes():
 @require_POST
 def guardar_modulos(request, schema):
     e = _empresa_o_404(schema)
-    antes = (e.modulo_restaurante, e.modulo_facturacion_electronica, e.modulo_nomina, e.modulo_nomina_electronica, e.suspendida)
+    antes = (e.modulo_restaurante, e.modulo_facturacion_electronica, e.modulo_nomina, e.modulo_nomina_electronica,
+             e.modulo_servicio_funerario, e.modulo_documentos_soporte, e.suspendida)
     e.modulo_restaurante = request.POST.get('restaurante') == 'on'
     e.modulo_facturacion_electronica = request.POST.get('facturacion_electronica') == 'on'
     e.modulo_nomina = request.POST.get('nomina') == 'on'
     e.modulo_nomina_electronica = request.POST.get('nomina_electronica') == 'on' and e.modulo_nomina   # exige el módulo de nómina
+    e.modulo_servicio_funerario = request.POST.get('servicio_funerario') == 'on'
+    e.modulo_documentos_soporte = request.POST.get('documentos_soporte') == 'on'
     e.suspendida = request.POST.get('suspendida') == 'on'
-    e.save(update_fields=['modulo_restaurante', 'modulo_facturacion_electronica', 'modulo_nomina', 'modulo_nomina_electronica', 'suspendida'])
-    despues = (e.modulo_restaurante, e.modulo_facturacion_electronica, e.modulo_nomina, e.modulo_nomina_electronica, e.suspendida)
+    e.save(update_fields=['modulo_restaurante', 'modulo_facturacion_electronica', 'modulo_nomina', 'modulo_nomina_electronica',
+                          'modulo_servicio_funerario', 'modulo_documentos_soporte', 'suspendida'])
+    despues = (e.modulo_restaurante, e.modulo_facturacion_electronica, e.modulo_nomina, e.modulo_nomina_electronica,
+               e.modulo_servicio_funerario, e.modulo_documentos_soporte, e.suspendida)
     if antes != despues:
         auditar(request, 'modulos', schema, f'restaurante={e.modulo_restaurante} facturacion_electronica={e.modulo_facturacion_electronica} '
-                                           f'nomina={e.modulo_nomina} nomina_electronica={e.modulo_nomina_electronica} suspendida={e.suspendida}')
+                                           f'nomina={e.modulo_nomina} nomina_electronica={e.modulo_nomina_electronica} '
+                                           f'servicio_funerario={e.modulo_servicio_funerario} documentos_soporte={e.modulo_documentos_soporte} '
+                                           f'suspendida={e.suspendida}')
     return _volver(schema, ok='Módulos y acceso guardados. Rigen de inmediato para esa empresa.')
 
 
@@ -409,7 +416,7 @@ def _entero(texto, defecto, minimo, maximo):
 
 
 VALORES_NUEVA = {'dias_prueba': 15, 'plan': 'mensual', 'restaurante': True, 'facturacion_electronica': True, 'nomina': True,
-                 'nomina_electronica': False}
+                 'nomina_electronica': False, 'servicio_funerario': False, 'documentos_soporte': False}
 
 
 @requiere_acceso
@@ -424,6 +431,7 @@ def empresa_nueva(request):
         'dias_prueba': _entero(p.get('dias_prueba'), 15, 0, 365),
         'restaurante': p.get('restaurante') == 'on', 'facturacion_electronica': p.get('facturacion_electronica') == 'on',
         'nomina': p.get('nomina') == 'on', 'nomina_electronica': p.get('nomina_electronica') == 'on' and p.get('nomina') == 'on',
+        'servicio_funerario': p.get('servicio_funerario') == 'on', 'documentos_soporte': p.get('documentos_soporte') == 'on',
         'plan': p.get('plan', '') if p.get('plan', '') in Client.MESES_PLAN else '',
         'nota': p.get('nota', '').strip()[:2000], 'local': request.get_host().split(':')[0].endswith('localhost')}
     errores = creacion.validar(datos)

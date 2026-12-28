@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+{# Formato de impresión del documento soporte y de la nota de ajuste: mismo estándar que salefe/format/invoice.html #}
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{% if es_nota %}Nota de ajuste{% else %}Documento soporte{% endif %} {{ doc.numero|default:doc.id }}</title>
+    <style>
+        @page { size: letter; margin: 0.8cm 0.7cm; }
+        body { font-family: Helvetica, Arial, sans-serif; color: #212529; font-size: 10.5pt; line-height: 1.25; margin: 0; padding: 0; background: #fff; }
+        .main-container { width: 100%; padding: 5px; box-sizing: border-box; }
+        .w-100 { width: 100%; }
+        .table-layout { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        .table-layout td { vertical-align: top; padding: 0; }
+        .info-box { border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; background-color: #f8f9fa; }
+        .info-row { padding: 5px 6px; font-size: 9pt; border-bottom: 1px solid #e9ecef; line-height: 1.4; }
+        .info-row td { padding: 3px 4px; }
+        .info-row-white { background-color: #fff; }
+        .fw-bold { font-weight: bold; }
+        .items-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        .items-table th { background-color: #f8f9fa; font-size: 8.5pt; font-weight: bold; text-align: center; padding: 5px 3px;
+                          border: 1px solid #dee2e6; white-space: nowrap; }
+        .items-table td { font-size: 8.5pt; padding: 5px 4px; border: 1px solid #dee2e6; vertical-align: middle; white-space: nowrap; }
+        .items-table td.desc-col { white-space: normal; }
+        .text-end { text-align: right; } .text-center { text-align: center; } .text-start { text-align: left; }
+        .obs-box { border: 1px solid #dee2e6; border-radius: 4px; padding: 8px; background-color: #f8f9fa; }
+        .totals-box { border: 1px solid #dee2e6; border-radius: 4px; background: #fff; padding: 4px; }
+        .totals-header { background-color: #f8f9fa; font-weight: bold; text-transform: uppercase; font-size: 9pt; text-align: center;
+                         padding: 5px; margin-bottom: 4px; border-bottom: 1px solid #dee2e6; }
+        .totals-table { width: 100%; border-collapse: collapse; }
+        .totals-table td { padding: 3px 5px; font-size: 9pt; white-space: nowrap; }
+        .totals-final-row { border-top: 1px solid #dee2e6; font-weight: bold; color: #198754; font-size: 9.5pt; padding-top: 5px; }
+        .payment-details-border { border-left: 3px solid #0d6efd; padding-left: 8px; }
+        .footer-box { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 8px; text-align: center; margin-top: 10px; }
+        .footer-container { position: absolute; bottom: 10px; left: 0; right: 0; width: 100%; }
+        .sello { border: 2px solid #dc3545; color: #dc3545; font-weight: bold; text-align: center; padding: 4px; margin-bottom: 10px; font-size: 9pt; }
+    </style>
+</head>
+<body>
+<div class="main-container">
+
+    {% if not doc.validado %}<div class="sello">DOCUMENTO SIN VALIDAR POR LA DIAN — NO TIENE VALIDEZ FISCAL</div>{% endif %}
+
+    <!-- ENCABEZADO: logo, empresa y número, QR -->
+    <table width="100%" style="border-collapse: collapse; margin-bottom: 15px;">
+        <tr>
+            <td width="25%" style="vertical-align: top; text-align: left;">
+                {% if company_image_path %}
+                    <img src="{{ company_image_path }}" style="width: 200px; height: auto; display: block; margin-top: -12px;" alt="Logo"/>
+                {% else %}
+                    <div style="font-size: 8pt; color: #666; border: 1px solid #ddd; padding: 10px; text-align: center;">Sin Logo</div>
+                {% endif %}
+            </td>
+            <td width="50%" style="vertical-align: top; text-align: center; font-size: 8.5pt;">
+                <span style="font-size: 10.5pt; font-weight: bold; color: #111827; display: block; margin-bottom: 2px;">{{ titulo }}</span>
+                <span style="font-size: 9.5pt; font-weight: bold; color: #111827; display: block; margin-bottom: 3px;">
+                    NÚMERO {{ doc.numero|default:"PENDIENTE" }}</span>
+                <div style="line-height: 1.15; color: #1f2937;">
+                    <span style="font-size: 9.5pt; font-weight: bold; display: block;">{{ company.name }}</span>
+                    <span style="display: block; font-weight: bold;">NIT {{ company.ruc }}</span>
+                    <span style="display: block; font-weight: bold;">{{ company.phone }}</span>
+                    <span style="display: block; color: #4b5563;">{{ company.email }}</span>
+                    <span style="display: block; color: #4b5563;">{{ company.address }}</span>
+                </div>
+            </td>
+            <td width="25%" style="vertical-align: top; text-align: right;">
+                {% if qr_base64 %}
+                    <img src="{{ qr_base64 }}" style="width: 150px; height: 150px; display: block; margin: 0 0 0 auto;" alt="QR"/>
+                {% else %}
+                    <div style="border: 1px dashed #ccc; width: 115px; height: 115px; text-align: center; font-size: 7pt; color: #666; padding-top: 45px; float: right;">QR Pendiente</div>
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+
+    <!-- PROVEEDOR Y FECHAS -->
+    <table class="table-layout" style="margin-bottom: 15px;">
+        <tr>
+            <td style="width: 58%; padding-right: 8px;">
+                <div class="info-box">
+                    <table class="w-100" style="border-collapse: collapse;">
+                        <tr class="info-row info-row-white"><td style="width: 28%;" class="fw-bold">{{ doc.proveedor.document_type.abbreviation|default:"CC/NIT" }}:</td>
+                            <td>{{ doc.proveedor.dni }}{% if doc.proveedor.dv %}-{{ doc.proveedor.dv }}{% endif %}</td></tr>
+                        <tr class="info-row"><td class="fw-bold">Proveedor:</td><td>{{ doc.proveedor.names }}</td></tr>
+                        <tr class="info-row info-row-white"><td class="fw-bold">País:</td><td>Colombia</td></tr>
+                        <tr class="info-row"><td class="fw-bold">Municipio:</td><td>{{ doc.proveedor.municipality|default:"No registrado" }}</td></tr>
+                        <tr class="info-row info-row-white"><td class="fw-bold">Dirección:</td><td>{{ doc.proveedor.address|default:"No registrada" }}</td></tr>
+                        <tr class="info-row" style="border-bottom: none;"><td class="fw-bold">Email:</td><td>{{ doc.proveedor.email|default:"Sin correo" }}</td></tr>
+                    </table>
+                </div>
+            </td>
+            <td style="width: 42%; padding-left: 4px;">
+                <div class="info-box">
+                    <table class="w-100" style="border-collapse: collapse;">
+                        <tr class="info-row info-row-white"><td class="fw-bold" style="width: 45%;">Generación:</td>
+                            <td style="text-align: right;">{{ doc.creado|date:"d-m-Y H:i:s" }}</td></tr>
+                        <tr class="info-row"><td class="fw-bold">Validación:</td>
+                            <td style="text-align: right;">{{ doc.validado_en|date:"d-m-Y H:i:s"|default:"Pendiente" }}</td></tr>
+                        {% if es_nota %}
+                        <tr class="info-row info-row-white"><td class="fw-bold">Documento soporte:</td><td style="text-align: right;">{{ doc.documento.numero }}</td></tr>
+                        <tr class="info-row" style="border-bottom: none;"><td class="fw-bold" colspan="2">Motivo: <span style="font-weight: normal;">{{ doc.get_concepto_display }}</span></td></tr>
+                        {% endif %}
+                    </table>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- PRODUCTOS O SERVICIOS -->
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width: 4%;">#</th><th style="width: 8%;">Código</th><th style="width: 40%;">Descripción</th>
+                <th style="width: 12%;">Val. Unit</th><th style="width: 7%;">Cant</th><th style="width: 7%;">Dto.</th>
+                <th style="width: 8%;">IVA</th><th style="width: 14%;">Val. Item</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for l in lineas %}
+            <tr>
+                <td class="text-center">{{ forloop.counter }}</td>
+                <td class="text-start"><code>{{ l.codigo }}</code></td>
+                <td class="text-start desc-col">{{ l.nombre }}</td>
+                <td class="text-end">$ {{ l.precio|floatformat:"2g" }}</td>
+                <td class="text-center">{{ l.cantidad|floatformat:2 }}</td>
+                <td class="text-center">{{ l.descuento|floatformat:2 }}%</td>
+                <td class="text-center">{% if l.valor_impuesto %}$ {{ l.valor_impuesto|floatformat:"2g" }}{% else %}0%{% endif %}</td>
+                <td class="text-end fw-bold">$ {{ l.base|floatformat:"2g" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- OBSERVACIONES Y TOTALES -->
+    <table class="table-layout" style="margin-bottom: 15px;">
+        <tr>
+            <td style="width: 55%; padding-right: 8px;">
+                <div class="obs-box">
+                    <p class="fw-bold" style="text-transform: uppercase; font-size: 9pt; margin: 0 0 4px 0; border-bottom: 1px solid #dee2e6; padding-bottom: 3px;">Observaciones</p>
+                    <p style="margin: 0; color: #6c757d; font-size: 8.5pt; white-space: pre-line;">{{ doc.observaciones|default:"Sin observaciones" }}</p>
+                </div>
+                {% if retenciones %}
+                <div class="obs-box" style="margin-top: 8px;">
+                    <p class="fw-bold" style="text-transform: uppercase; font-size: 9pt; margin: 0 0 4px 0; border-bottom: 1px solid #dee2e6; padding-bottom: 3px;">Retenciones</p>
+                    {% for nombre, valor in retenciones %}
+                        <p style="margin: 0; font-size: 8.5pt;">{{ nombre }}: $ {{ valor|floatformat:"2g" }}</p>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </td>
+            <td style="width: 45%; padding-left: 4px;">
+                <div class="totals-box">
+                    <div class="totals-header">Totales</div>
+                    <table class="totals-table">
+                        <tr><td>Nro líneas:</td><td class="text-end">{{ lineas|length }}</td></tr>
+                        <tr><td>Valor bruto:</td><td class="text-end">$ {{ valor_bruto|floatformat:"2g" }}</td></tr>
+                        <tr><td>Descuentos (-):</td><td class="text-end">$ {{ descuentos|floatformat:"2g" }}</td></tr>
+                        <tr><td>Base imponible:</td><td class="text-end">$ {{ doc.total_bruto|floatformat:"2g" }}</td></tr>
+                        {% for nombre, valor in impuestos %}
+                        <tr><td>{{ nombre }}:</td><td class="text-end">$ {{ valor|floatformat:"2g" }}</td></tr>
+                        {% empty %}
+                        <tr><td>Impuestos:</td><td class="text-end">$ 0,00</td></tr>
+                        {% endfor %}
+                        <tr><td>Total retenciones:</td><td class="text-end">$ {{ doc.total_retenciones|floatformat:"2g" }}</td></tr>
+                        <tr><td class="totals-final-row">Total {% if es_nota %}nota{% else %}documento{% endif %}:</td>
+                            <td class="text-end totals-final-row">$ {{ doc.total|floatformat:"2g" }}</td></tr>
+                    </table>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- PAGO -->
+    <table class="table-layout" style="margin-bottom: 15px;">
+        <tr>
+            <td style="width: 50%; padding-right: 5px;">
+                <p class="fw-bold" style="margin: 0 0 3px 0; font-size: 9pt;">Tipo de operación</p>
+                <p style="margin: 0; color: #6c757d; font-size: 9pt;">{% if es_nota %}Nota de ajuste al documento soporte{% else %}Adquisición a no obligado a facturar{% endif %}</p>
+            </td>
+            <td style="width: 50%; padding-left: 5px;">
+                <p class="fw-bold" style="margin: 0 0 3px 0; font-size: 9pt;">Detalles de Pago</p>
+                <div class="payment-details-border">
+                    <p style="margin: 0 0 2px 0; font-size: 8.5pt;"><strong>Forma de pago:</strong> {{ doc.get_forma_pago_display }}</p>
+                    <p style="margin: 0 0 2px 0; font-size: 8.5pt;"><strong>Medio de pago:</strong> {{ doc.get_medio_pago_display }}</p>
+                    <p style="margin: 0 0 2px 0; font-size: 8.5pt;"><strong>Referencia:</strong> pago-{{ doc.referencia }}</p>
+                    <p style="margin: 0 0 2px 0; font-size: 8.5pt;"><strong>Monto:</strong> $ {{ doc.total|floatformat:"2g" }}</p>
+                    {% if doc.vencimiento %}<p style="margin: 0; font-size: 8.5pt;"><strong>Vencimiento:</strong> {{ doc.vencimiento|date:"d-m-Y" }}</p>{% endif %}
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- PIE: CUDS Y RESOLUCIÓN -->
+    <div class="footer-container">
+        <div class="footer-box">
+            <span class="fw-bold" style="font-size: 8pt; display: block; margin-bottom: 3px; word-break: break-all;">
+                CUDS: {{ doc.cuds|default:"Pendiente de validación DIAN" }}</span>
+            <hr style="border: none; border-top: 1px solid #dee2e6; margin: 4px 0;">
+            <p style="color: #6c757d; font-size: 7.5pt; margin: 0;">
+                Resolución No: {{ doc.resolucion|default:"N/A" }}{% if doc.prefijo %} - Prefijo: {{ doc.prefijo }}{% endif %}
+                {% if es_nota %} - Referencia al documento soporte {{ doc.documento.numero }}{% if doc.documento.cuds %} (CUDS {{ doc.documento.cuds }}){% endif %}{% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

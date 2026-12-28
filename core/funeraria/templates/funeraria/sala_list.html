@@ -1,0 +1,105 @@
+{% extends 'list.html' %}
+{% load static %}
+{% block assets_list %}
+    <link rel="stylesheet" href="{% static 'funeraria/css/funeraria.css' %}?v=20261221">
+{% endblock %}
+
+{% block header_extra %}
+    {% if can_add %}<button type="button" class="btn btn-primary" id="btnNuevo"><i class="fa-solid fa-plus"></i> Nueva sala</button>{% endif %}
+    <a href="{{ agenda_url }}" class="btn btn-outline-primary"><i class="fas fa-calendar-days"></i> Ver agenda</a>
+{% endblock %}
+
+{% block columns %}
+    <th>Color</th>
+    <th>Sala</th>
+    <th>Descripción</th>
+    <th>Orden</th>
+    <th>Estado</th>
+    <th>Acciones</th>
+{% endblock %}
+
+{% block javascript_list %}
+    <div class="modal fade" id="modalSala" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title"><i class="fas fa-door-open"></i> <span id="msTitulo">Sala</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="msId">
+                <div class="row g-2">
+                    <div class="col-8"><label class="form-label fw-bold">Nombre *</label><input class="form-control" id="msNombre" maxlength="60" placeholder="Ej. Sala 1"></div>
+                    <div class="col-4"><label class="form-label fw-bold">Color</label><input type="color" class="form-control form-control-color w-100" id="msColor"></div>
+                    <div class="col-12">
+                        <div class="d-flex flex-wrap gap-1" id="msPaleta"></div>
+                        <div class="form-text">El color con el que se ve la sala en la agenda. Usa uno distinto para cada sala.</div>
+                    </div>
+                    <div class="col-12"><label class="form-label fw-bold">Descripción</label><input class="form-control" id="msDescripcion" maxlength="200" placeholder="Ej. Primer piso, capacidad 40 personas"></div>
+                    <div class="col-6"><label class="form-label fw-bold">Orden</label><input type="number" class="form-control" id="msOrden" min="0"></div>
+                    <div class="col-6 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="msActiva"><label class="form-check-label" for="msActiva">Activa</label></div></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="msGuardar"><i class="fas fa-save"></i> Guardar</button>
+            </div>
+        </div></div>
+    </div>
+    <script>
+        $(function () {
+            var CAN_CHANGE = {{ can_change|yesno:"true,false" }}, CAN_DELETE = {{ can_delete|yesno:"true,false" }};
+            var PALETA = ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777', '#4f46e5', '#65a30d', '#0f766e', '#7c2d12'];
+            var esc = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
+            var modal = new bootstrap.Modal(document.getElementById('modalSala'));
+            PALETA.forEach(function (c) { $('#msPaleta').append('<button type="button" class="btn p-0 border" style="width:26px;height:26px;background:' + c + '" data-color="' + c + '" title="' + c + '"></button>'); });
+            $('#msPaleta').on('click', 'button', function () { $('#msColor').val($(this).data('color')); });
+
+            var tabla = $('#data').DataTable({
+                autoWidth: false, destroy: true, deferRender: true, order: [[3, 'asc']],
+                ajax: {url: pathname, type: 'POST', headers: {'X-CSRFToken': csrftoken}, data: {action: 'search'}, dataSrc: ''},
+                columns: [{data: 'color'}, {data: 'nombre'}, {data: 'descripcion'}, {data: 'orden'}, {data: 'activa'}, {data: 'id'}],
+                columnDefs: [
+                    {targets: [0], orderable: false, render: function (d) { return '<span class="sf-color" style="background:' + esc(d) + '"></span>'; }},
+                    {targets: [1, 2], render: function (d) { return esc(d); }},
+                    {targets: [4], class: 'text-center', render: function (d) { return d ? '<span class="badge bg-success rounded-pill">Activa</span>' : '<span class="badge bg-danger rounded-pill">Inactiva</span>'; }},
+                    {targets: [5], class: 'text-center text-nowrap', orderable: false, render: function () {
+                        var b = '';
+                        if (CAN_CHANGE) { b += '<button type="button" class="btn btn-warning btn-sm btn-editar" title="Editar"><i class="fas fa-edit"></i></button> '; }
+                        if (CAN_DELETE) { b += '<button type="button" class="btn btn-danger btn-sm btn-eliminar" title="Eliminar"><i class="fas fa-trash"></i></button>'; }
+                        return b;
+                    }}
+                ]
+            });
+
+            function abrir(s) {
+                var usados = tabla.rows().data().toArray().map(function (x) { return x.color; });
+                $('#msTitulo').text(s ? 'Editar sala' : 'Nueva sala');
+                $('#msId').val(s ? s.id : '');
+                $('#msNombre').val(s ? s.nombre : '');
+                $('#msColor').val(s ? s.color : (PALETA.find(function (c) { return usados.indexOf(c) < 0; }) || PALETA[0]));
+                $('#msDescripcion').val(s ? s.descripcion : '');
+                $('#msOrden').val(s ? s.orden : tabla.rows().count() + 1);
+                $('#msActiva').prop('checked', s ? s.activa : true);
+                modal.show();
+            }
+            $('#btnNuevo').on('click', function () { abrir(null); });
+            $('#data').on('click', '.btn-editar', function () { abrir(tabla.row($(this).closest('tr')).data()); });
+            $('#data').on('click', '.btn-eliminar', function () {
+                var r = tabla.row($(this).closest('tr')).data();
+                dialog_action({title: 'Eliminar', type: 'red', cancel: function () {}, content: '¿Eliminar la <b>' + esc(r.nombre) + '</b>?',
+                    success: function () {
+                        $.ajax({url: pathname, type: 'POST', data: {action: 'delete', id: r.id}, dataType: 'json', headers: {'X-CSRFToken': csrftoken}})
+                            .done(function (res) { if (res.error) { message_error(res.error); return; } tabla.ajax.reload(); });
+                    }});
+            });
+            $('#msGuardar').on('click', function () {
+                $.ajax({url: pathname, type: 'POST', dataType: 'json', headers: {'X-CSRFToken': csrftoken}, data: {
+                    action: 'save', id: $('#msId').val(), nombre: $('#msNombre').val(), color: $('#msColor').val(), descripcion: $('#msDescripcion').val(),
+                    orden: $('#msOrden').val(), activa: $('#msActiva').is(':checked')
+                }}).done(function (res) {
+                    if (res.error) { message_error(res.error); return; }
+                    modal.hide();
+                    tabla.ajax.reload(null, false);
+                });
+            });
+        });
+    </script>
+{% endblock %}

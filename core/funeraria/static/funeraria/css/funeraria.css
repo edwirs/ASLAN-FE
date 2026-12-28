@@ -1,0 +1,65 @@
+/* Módulo Servicio funerario: pasos de la recepción, tabla particular y agenda de salas. Respeta el tema oscuro. */
+
+/* ---- Pasos ---- */
+.sf-pasos { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.sf-paso { flex: 1 1 150px; display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; border: 1px solid var(--bs-border-color);
+    border-radius: .6rem; background: var(--bs-body-bg); color: var(--bs-secondary-color); cursor: pointer; text-align: left; }
+.sf-paso .num { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; background: var(--bs-secondary-bg); flex: none; }
+.sf-paso small { display: block; font-size: .75rem; }
+.sf-paso.activo { border-color: var(--bs-primary); color: var(--bs-body-color); box-shadow: 0 0 0 .15rem rgba(37, 99, 235, .15); }
+.sf-paso.activo .num { background: var(--bs-primary); color: #fff; }
+.sf-paso.hecho .num { background: var(--bs-success); color: #fff; }
+.sf-paso.falta .num { background: var(--bs-warning); color: #000; }
+.sf-paso:disabled { cursor: not-allowed; opacity: .55; }
+
+/* ---- Paso 1: tipo de servicio ---- */
+.sf-tipo { border: 2px solid var(--bs-border-color); border-radius: .8rem; padding: 1.2rem; cursor: pointer; height: 100%;
+    background: var(--bs-body-bg); transition: border-color .15s, box-shadow .15s; text-align: left; width: 100%; color: var(--bs-body-color); }
+.sf-tipo i { font-size: 1.8rem; color: var(--bs-primary); }
+.sf-tipo h5 { margin: .6rem 0 .3rem; font-weight: 700; }
+.sf-tipo:hover:not(:disabled) { border-color: var(--bs-primary); }
+.sf-tipo.elegido { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgba(37, 99, 235, .2); }
+.sf-tipo:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- Paso 4: servicios ---- */
+.sf-grupo th { background: var(--bs-secondary-bg) !important; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+.sf-tabla td { vertical-align: middle; }
+.sf-tabla tr.sel { background: rgba(37, 99, 235, .06); }
+.sf-tabla .cant { width: 72px; }
+.sf-badge-basico { background: #0e7490; }
+.sf-badge-adicional { background: #6b7280; }
+.sf-resumen { position: sticky; top: 1rem; }
+.sf-resumen .total { font-size: 1.8rem; font-weight: 800; }
+.sf-resumen .linea { display: flex; justify-content: space-between; gap: .5rem; font-size: .9rem; padding: .15rem 0; }
+.sf-sala-chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; padding: .15rem .5rem; border-radius: 1rem;
+    background: var(--bs-secondary-bg); }
+.sf-punto { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; border: 1px solid rgba(0, 0, 0, .15); }
+
+/* ---- Agenda de salas (línea de tiempo: filas = salas, eje = días) ---- */
+.sf-agenda { border: 1px solid var(--bs-border-color); border-radius: .5rem; overflow-x: auto; user-select: none; }
+.sf-agenda-int { min-width: 760px; }
+.sf-ag-fila { display: flex; border-bottom: 1px solid var(--bs-border-color); min-height: 46px; }
+.sf-ag-fila:last-child { border-bottom: 0; }
+.sf-ag-nombre { width: 160px; flex: none; padding: .4rem .6rem; display: flex; align-items: center; gap: .45rem; font-weight: 600;
+    border-right: 1px solid var(--bs-border-color); background: var(--bs-body-bg); position: sticky; left: 0; z-index: 2; font-size: .9rem; }
+.sf-ag-pista { position: relative; flex: 1; cursor: crosshair; }
+.sf-ag-cab .sf-ag-pista { cursor: default; display: flex; }
+.sf-ag-dia { flex: 1; border-left: 1px solid var(--bs-border-color); padding: .3rem .4rem; font-size: .8rem; font-weight: 600; }
+.sf-ag-dia.hoy { background: rgba(37, 99, 235, .08); }
+.sf-ag-dia .horas { display: flex; justify-content: space-between; font-weight: 400; color: var(--bs-secondary-color); font-size: .7rem; }
+.sf-ag-linea { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--bs-border-color); pointer-events: none; }
+.sf-ag-linea.dia { border-left-color: var(--bs-secondary-color); opacity: .5; }
+.sf-ag-ahora { position: absolute; top: 0; bottom: 0; border-left: 2px solid #dc2626; pointer-events: none; z-index: 1; }
+.sf-ag-bloque { position: absolute; top: 5px; bottom: 5px; border-radius: .35rem; color: #fff; font-size: .75rem; padding: .1rem .4rem;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); cursor: pointer; z-index: 1; }
+.sf-ag-bloque.propio { opacity: .55; cursor: default; }
+.sf-ag-bloque.nuevo { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .25) 0 6px, transparent 6px 12px);
+    outline: 2px dashed currentColor; outline-offset: -2px; cursor: default; z-index: 2; }
+.sf-ag-bloque.choque { outline: 3px solid #dc2626; }
+.sf-ag-leyenda { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .85rem; }
+.sf-ag-vacia { padding: 1.5rem; text-align: center; color: var(--bs-secondary-color); }
+
+/* ---- Color de sala en el listado ---- */
+.sf-color { width: 34px; height: 22px; border-radius: .3rem; display: inline-block; border: 1px solid rgba(0, 0, 0, .15); vertical-align: middle; }
+.sf-faltan { font-size: .75rem; }

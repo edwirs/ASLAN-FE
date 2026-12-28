@@ -1,0 +1,23 @@
+<div class="col-12">
+    <div class="card card-custom p-3 bg-white mb-0">
+        <div class="form-section-title"><i class="fas fa-user-tag me-1"></i> Datos del Proveedor</div>
+        <div class="row g-3">
+            {% if buscar_proveedor %}
+            <div class="col-lg-6"><label class="form-label label-dark" for="buscarProveedor">Proveedor:</label>
+                <div class="input-group flex-nowrap">
+                    {% if can_add_client %}<button class="btn btn-success" type="button" id="btnNuevoProveedor" title="Crear cliente"><i class="fas fa-plus"></i></button>{% endif %}
+                    <div class="flex-grow-1"><select id="buscarProveedor" style="width:100%"></select></div>
+                </div></div>
+            {% endif %}
+            <div class="{% if buscar_proveedor %}col-lg-6{% else %}col-lg-4{% endif %}"><label class="form-label label-dark" for="provCorreo">Correo electrónico:</label>
+                <div class="input-group"><span class="input-group-text bg-light"><i class="fas fa-envelope text-muted"></i></span>
+                    <input type="email" id="provCorreo" class="form-control" readonly placeholder="Correo electrónico del proveedor..."></div></div>
+            <div class="col-lg-{% if buscar_proveedor %}6{% else %}4{% endif %}"><label class="form-label label-dark" for="provDni">N° de identificación:</label>
+                <div class="input-group"><span class="input-group-text bg-light"><i class="far fa-id-card text-muted"></i></span>
+                    <input id="provDni" class="form-control" readonly placeholder="N° de identificación"></div></div>
+            <div class="col-lg-{% if buscar_proveedor %}6{% else %}4{% endif %}"><label class="form-label label-dark" for="provNombre">Nombre completo:</label>
+                <div class="input-group"><span class="input-group-text bg-light"><i class="fas fa-user text-muted"></i></span>
+                    <input id="provNombre" class="form-control" readonly placeholder="Nombre completo"></div></div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,48 @@
+{# Detalle de ítems y totales (igual que la factura electrónica). Lo usan el documento soporte y la nota de ajuste. #}
+<div class="col-12">
+    <div class="card card-custom p-3 bg-white mb-0">
+        <div class="form-section-title"><i class="fas fa-boxes me-1"></i> Detalle de Items</div>
+        <div class="mb-4">
+            <label class="form-label label-dark" for="buscarProducto">Búsqueda de productos o servicios:</label>
+            <div class="row g-2 align-items-stretch"><div class="col-12 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" id="buscarProducto" class="form-control form-control-lg" autocomplete="off" placeholder="Ingrese el código de un producto o servicio">
+                </div>
+            </div></div>
+        </div>
+        <div id="lineaBloqueada" class="alert alert-warning d-none">
+            <i class="fas fa-lock me-1"></i> En la anulación, la nota de ajuste debe reflejar exactamente los mismos ítems del documento soporte.
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle" id="tblProducts">
+                <thead class="bg-light"><tr>
+                    <th style="width: 5%;" class="text-center"></th>
+                    <th style="width: 30%;" class="text-dark font-weight-bold">Producto</th>
+                    <th style="width: 10%;" class="text-center text-dark font-weight-bold">Cantidad</th>
+                    <th style="width: 10%;" class="text-center text-dark font-weight-bold">Descuento %</th>
+                    <th style="width: 10%;" class="text-end text-right text-dark font-weight-bold">P./Unitario</th>
+                    <th style="width: 10%;" class="text-end text-right text-dark font-weight-bold">Total</th>
+                </tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <small class="text-muted">El IVA y las retenciones de cada línea son los del producto (Bodega &gt; Productos).</small>
+    </div>
+</div>
+
+<div class="col-12">
+    <div class="invoice-summary-container mb-0">
+        <div class="d-flex flex-column flex-md-row justify-content-end align-items-stretch align-items-md-center">
+            <div class="summary-item summary-divider" title="ReteIVA y ReteRenta de las líneas. Se informan a la DIAN; no se restan del total.">
+                <span class="summary-label">Total retenciones</span><span class="summary-value" id="totRetenciones">$0.00</span>
+            </div>
+            <div class="summary-item summary-divider" title="Precio × cantidad menos descuentos">
+                <span class="summary-label">Total Bruto</span><span class="summary-value" id="totBruto">$0.00</span>
+            </div>
+            <div class="summary-item summary-item-total" title="Total bruto más IVA">
+                <span class="summary-label">Total</span><span class="summary-value" id="totTotal">$0.00</span>
+            </div>
+        </div>
+    </div>
+</div>
