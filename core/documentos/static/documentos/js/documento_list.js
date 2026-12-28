@@ -18,7 +18,7 @@ $(function () {
     }
 
     // Columna Notas (documentos soporte): ojo gris deshabilitado sin notas; de color con notas y, al hacer clic,
-    // una ventanita con las notas de ajuste del documento (cada una abre su formato en otra pestaña)
+    // una ventanita con las notas de ajuste del documento (cada una abre su vista dentro del sistema)
     function notasHtml(r) {
         var n = (r.notas || []).length;
         if (!n) { return '<button type="button" class="btn-notas" disabled title="Sin notas de ajuste"><i class="far fa-eye"></i></button>'; }
@@ -33,9 +33,8 @@ $(function () {
         cerrarNotas();
         if (abierto) { return; }
         var r = filaDe($b.data('id'));
-        var base = (LISTA.notasUrl || '').replace(/\/?$/, '/');
         var links = (r.notas || []).map(function (x) {
-            return '<a href="' + base + x.id + '/imprimir/" target="_blank" rel="noopener">' + esc(x.numero) + '</a>' +
+            return '<a href="' + LISTA.notaVerUrl.replace(/\/0\/ver\/$/, '/' + x.id + '/ver/') + '">' + esc(x.numero) + '</a>' +
                 (x.validado ? '' : ' <small class="text-muted">(sin validar)</small>');
         }).join('');
         var $pop = $('<div class="notas-pop"><div class="notas-pop-titulo">Notas de ajuste</div>' + links + '</div>').appendTo('body');
@@ -53,6 +52,7 @@ $(function () {
         }
         var items = '';
         if (!r.validado && CAN.edit) { items += '<li><a class="dropdown-item" href="' + pathname + r.id + '/"><i class="fas fa-edit text-warning"></i>Editar</a></li>'; }
+        if (esNota && LISTA.verUrl) { items += '<li><a class="dropdown-item" href="' + LISTA.verUrl.replace(/\/0\/ver\/$/, '/' + r.id + '/ver/') + '"><i class="fas fa-eye text-primary"></i>Ver nota de ajuste</a></li>'; }
         if (r.validado && CAN.download) {
             items += '<li><a class="dropdown-item" target="_blank" href="' + pathname + r.id + '/archivo/?ver=1"><i class="fas fa-eye text-info"></i>Ver PDF</a></li>';
             items += '<li><a class="dropdown-item" href="' + pathname + r.id + '/archivo/"><i class="fas fa-file-pdf text-danger"></i>Descargar PDF</a></li>';

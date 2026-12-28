@@ -139,6 +139,7 @@ class DocumentoSoporteListView(ListaBase):
                     'delete': u.has_perm('documentos.delete_documentosoporte'), 'download': u.has_perm('documentos.download_documentosoporte'),
                     'print': u.has_perm('documentos.print_documentosoporte'), 'note': u.has_perm('documentos.add_notaajuste')},
             'nota_url': reverse('documentos_nota_create'), 'notas_url': reverse('documentos_nota_list'),
+            'nota_ver_url': reverse('documentos_nota_detail', args=[0]),
         })
         return context
 
@@ -336,3 +337,28 @@ class DocumentoSoporteImprimirView(ImprimirView):
 class NotaAjusteImprimirView(ImprimirView):
     permission_required = 'documentos.print_notaajuste'
     modelo = NotaAjuste
+
+
+class NotaAjusteVerView(StrictPermissionMixin, TemplateView):
+    """La nota de ajuste dentro del sistema (con el menú): sus datos y el formato de impresión."""
+    template_name = 'documento_ver.html'
+    permission_required = 'documentos.view_notaajuste'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        nota = get_object_or_404(NotaAjuste.objects.select_related('proveedor', 'documento'), pk=self.kwargs['pk'])
+        u = self.request.user
+        context.update({
+            'title': f'Nota de ajuste {nota.numero or nota.referencia}',
+            'list_url': reverse('documentos_nota_list'), 'module_name': 'Notas de ajuste',
+            'back_url': self.request.META.get('HTTP_REFERER') or reverse('documentos_nota_list'),
+            'print_url': reverse('documentos_nota_print', args=[nota.id]) if u.has_perm('documentos.print_notaajuste') else '',
+            'factus_url': nota.pdf_url if nota.validado else '',
+            'validado': nota.validado, 'con_error': nota.estado_dian == 'error',
+            'datos': [('N° nota', nota.numero or nota.referencia), ('Fecha', nota.fecha.strftime('%Y-%m-%d')),
+                      ('Documento soporte', nota.documento.numero or nota.documento.referencia),
+                      ('Motivo', nota.get_concepto_display()),
+                      ('Proveedor', f'{nota.proveedor.dni} - {nota.proveedor.names}'),
+                      ('Total', f'${nota.total:,.2f}')],
+        })
+        return context

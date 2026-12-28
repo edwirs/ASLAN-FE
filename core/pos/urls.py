@@ -87,6 +87,7 @@ urlpatterns = [
     path('creditnotefe/admin/', CreditNoteFeListView.as_view(), name='credit_note_Fe_admin_list'),
     path('creditnotefe/admin/add/', CreditNoteFeCreateView.as_view(), name='credit_note_Fe_admin_create'),
     path('creditnotefe/admin/delete/<int:pk>/', CreditNoteFeDeleteView.as_view(), name='credit_note_Fe_admin_delete'),
+    path('creditnotefe/admin/view/<int:pk>/', CreditNoteFeDetailView.as_view(), name='credit_note_Fe_admin_view'),
     path('creditnotefe/admin/print/<int:pk>/', CreditNoteFePrintView.as_view(), name='credit_note_Fe_admin_print'),
     path('creditnotefe/admin/download/pdf/<int:pk>/', CreditNoteFeDownloadPdfView.as_view(), name='credit_note_Fe_admin_download_pdf'),
     # price

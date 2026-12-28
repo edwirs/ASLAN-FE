@@ -693,7 +693,7 @@ $(function () {
         if (abierto) { return; }
         var row = tblSale.row($b.closest('tr')).data() || {};
         var links = (row.credit_notes || []).map(function (x) {
-            return '<a href="' + NOTAS_CREDITO_URL.replace(/0\/$/, x.id + '/') + '" target="_blank" rel="noopener">' + escNota(x.number) + '</a>' +
+            return '<a href="' + NOTAS_CREDITO_URL.replace(/\/0\/$/, '/' + x.id + '/') + '">' + escNota(x.number) + '</a>' +
                 (x.validated ? '' : ' <small class="text-muted">(sin validar)</small>');
         }).join('');
         var $pop = $('<div class="notas-pop"><div class="notas-pop-titulo">Notas crédito</div>' + links + '</div>').appendTo('body');

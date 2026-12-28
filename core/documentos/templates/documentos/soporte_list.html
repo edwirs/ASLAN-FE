@@ -1,6 +1,6 @@
 {% extends 'list.html' %}
 {% block assets_list %}{% include 'documentos/_list_assets.html' %}
-    <script>var LISTA = {tipo: 'soporte', nombre: 'documento soporte', notaUrl: '{{ nota_url }}', notasUrl: '{{ notas_url }}'};</script>{% endblock %}
+    <script>var LISTA = {tipo: 'soporte', nombre: 'documento soporte', notaUrl: '{{ nota_url }}', notasUrl: '{{ notas_url }}', notaVerUrl: '{{ nota_ver_url }}'};</script>{% endblock %}
 {% block content_list %}{% include 'documentos/_list_rango.html' %}{% endblock %}
 {% block columns %}
     <th>Id</th><th>N° Documento</th><th>Proveedor</th><th>Fecha</th><th>Total</th><th>Notas</th><th>Medio de pago</th><th>Estado</th><th>Opciones</th>

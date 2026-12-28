@@ -8,8 +8,8 @@ from django.db.models import Q
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse_lazy
 from django.views import View
-from django.views.generic import CreateView, DeleteView, FormView
-from django.shortcuts import render
+from django.views.generic import CreateView, DeleteView, FormView, TemplateView
+from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.conf import settings
@@ -496,3 +496,28 @@ class CreditNoteFeDownloadPdfView(LoginRequiredMixin, View):
             return response
         except CreditNote.DoesNotExist:
             return HttpResponse('La nota crédito no existe', status=404)
+
+
+class CreditNoteFeDetailView(GroupPermissionMixin, TemplateView):
+    """La nota crédito dentro del sistema (con el menú): sus datos y el formato de impresión."""
+    template_name = 'documento_ver.html'
+    permission_required = 'view_creditnote'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        nota = get_object_or_404(CreditNote.objects.select_related('client', 'reference_sale'), pk=self.kwargs['pk'], is_active=True)
+        validada = bool(nota.factus_credit_note_number or nota.factus_cufe)
+        factura = nota.reference_bill_number or (nota.reference_sale.factus_invoice_id if nota.reference_sale_id else '')
+        context.update({
+            'title': f'Nota crédito {nota.factus_credit_note_number or f"NC-{nota.id}"}',
+            'list_url': reverse_lazy('credit_note_Fe_admin_list'), 'module_name': MODULE_NAME,
+            'back_url': self.request.META.get('HTTP_REFERER') or reverse_lazy('credit_note_Fe_admin_list'),
+            'print_url': reverse_lazy('credit_note_Fe_admin_print', args=[nota.id]),
+            'factus_url': nota.factus_pdf_url if validada else '',
+            'validado': validada, 'con_error': nota.factus_status == 'error',
+            'datos': [('N° nota crédito', nota.factus_credit_note_number or f'NC-{nota.id}'),
+                      ('Fecha', nota.date_joined.strftime('%Y-%m-%d') if nota.date_joined else ''),
+                      ('Factura referenciada', factura), ('Motivo', nota.get_correction_concept_display()),
+                      ('Cliente', f'{nota.client.dni} - {nota.client.names}'), ('Total', f'${nota.total:,.2f}')],
+        })
+        return context
