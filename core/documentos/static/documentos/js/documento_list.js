@@ -55,10 +55,11 @@ $(function () {
             autoWidth: false, destroy: true, deferRender: true, order: [[0, 'desc']],
             ajax: {url: pathname, type: 'POST', headers: {'X-CSRFToken': csrftoken}, data: p, dataSrc: ''},
             columns: columnas,
+            // La columna Total es la 4 en documentos soporte y la 6 en notas de ajuste
             columnDefs: [
                 {targets: [1], render: function (d, t, r) { return d ? '<b>' + esc(d) + '</b>' : '<span class="text-muted">Sin validar</span>'; }},
                 {targets: esNota ? [5] : [], render: function (d) { return '<small>' + esc(d) + '</small>'; }},
-                {targets: [-3], class: 'text-end text-nowrap', render: function (d, t) { return t === 'display' ? pesos(d) : d; }},
+                {targets: [esNota ? 6 : 4], class: 'text-end text-nowrap', render: function (d, t) { return t === 'display' ? pesos(d) : d; }},
                 {targets: [-2], class: 'text-center', orderable: false, render: function (d, t, r) { return estadoHtml(r); }},
                 {targets: [-1], class: 'text-center', orderable: false, render: function (d, t, r) { return opciones(r); }},
                 {targets: '_all', render: function (d, t) { return t === 'display' ? esc(d) : d; }}
