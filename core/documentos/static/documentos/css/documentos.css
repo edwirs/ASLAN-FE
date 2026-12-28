@@ -54,3 +54,14 @@
     .summary-divider { border-right: none; border-bottom: 1px solid #e5e7eb; padding-right: 0; margin-right: 0; padding-bottom: .75rem; margin-bottom: .75rem; }
     .summary-item { text-align: left; }
 }
+
+/* Columna Notas del listado de documentos soporte */
+.btn-notas { border: 0; background: transparent; width: 34px; height: 34px; border-radius: 50%; font-size: 1.05rem; color: #c4c9d0; line-height: 1; }
+.btn-notas:disabled { cursor: not-allowed; opacity: .8; }
+.btn-notas.activo { color: #2ab1ee; cursor: pointer; }   /* azul del logo de ASLAN (--aslan-blue) */
+.btn-notas.activo:hover, .btn-notas.abierto { background: #e8f6fd; box-shadow: 0 2px 8px rgba(42, 177, 238, .25); }
+.notas-pop { position: absolute; z-index: 1080; min-width: 130px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+             box-shadow: 0 6px 20px rgba(0, 0, 0, .12); padding: 8px 12px 10px; }
+.notas-pop-titulo { font-weight: 700; font-size: .85rem; color: #374151; margin-bottom: 6px; }
+.notas-pop a { display: block; color: #2563eb; text-decoration: underline; padding: 3px 6px; font-weight: 500; }
+.notas-pop a:hover { background: #eff6ff; border-radius: 4px; }

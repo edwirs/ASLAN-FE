@@ -17,6 +17,35 @@ $(function () {
         return '<div class="d-flex justify-content-center">' + dian + '</div>';
     }
 
+    // Columna Notas (documentos soporte): ojo gris deshabilitado sin notas; de color con notas y, al hacer clic,
+    // una ventanita con las notas de ajuste del documento (cada una abre su formato en otra pestaña)
+    function notasHtml(r) {
+        var n = (r.notas || []).length;
+        if (!n) { return '<button type="button" class="btn-notas" disabled title="Sin notas de ajuste"><i class="far fa-eye"></i></button>'; }
+        return '<button type="button" class="btn-notas activo" data-id="' + r.id + '" title="' + n + (n === 1 ? ' nota de ajuste' : ' notas de ajuste') + '"><i class="far fa-eye"></i></button>';
+    }
+
+    function cerrarNotas() { $('.notas-pop').remove(); $('.btn-notas.abierto').removeClass('abierto'); }
+
+    $(document).on('click', '.btn-notas.activo', function (e) {
+        e.stopPropagation();
+        var $b = $(this), abierto = $b.hasClass('abierto');
+        cerrarNotas();
+        if (abierto) { return; }
+        var r = filaDe($b.data('id'));
+        var base = (LISTA.notasUrl || '').replace(/\/?$/, '/');
+        var links = (r.notas || []).map(function (x) {
+            return '<a href="' + base + x.id + '/imprimir/" target="_blank" rel="noopener">' + esc(x.numero) + '</a>' +
+                (x.validado ? '' : ' <small class="text-muted">(sin validar)</small>');
+        }).join('');
+        var $pop = $('<div class="notas-pop"><div class="notas-pop-titulo">Notas de ajuste</div>' + links + '</div>').appendTo('body');
+        var o = $b.offset();
+        $pop.css({top: o.top + $b.outerHeight() + 4, left: Math.max(8, o.left + $b.outerWidth() / 2 - $pop.outerWidth() / 2)});
+        $b.addClass('abierto');
+    });
+    $(document).on('click', function (e) { if (!$(e.target).closest('.notas-pop').length) { cerrarNotas(); } });
+    $(window).on('resize scroll', cerrarNotas);
+
     function opciones(r) {
         var b = '<div class="d-inline-flex align-items-center gap-2">';
         if (!r.validado && CAN.validate) {
@@ -50,7 +79,7 @@ $(function () {
         }
         var columnas = esNota
             ? [{data: 'id'}, {data: 'numero'}, {data: 'documento.numero'}, {data: 'proveedor.names'}, {data: 'fecha'}, {data: 'concepto_nombre'}, {data: 'total'}, {data: 'estado_dian'}, {data: 'id'}]
-            : [{data: 'id'}, {data: 'numero'}, {data: 'proveedor.names'}, {data: 'fecha'}, {data: 'total'}, {data: 'medio_pago_nombre'}, {data: 'estado_dian'}, {data: 'id'}];
+            : [{data: 'id'}, {data: 'numero'}, {data: 'proveedor.names'}, {data: 'fecha'}, {data: 'total'}, {data: 'notas'}, {data: 'medio_pago_nombre'}, {data: 'estado_dian'}, {data: 'id'}];
         tabla = $('#data').DataTable({
             autoWidth: false, destroy: true, deferRender: true, order: [[0, 'desc']],
             ajax: {url: pathname, type: 'POST', headers: {'X-CSRFToken': csrftoken}, data: p, dataSrc: ''},
@@ -60,6 +89,7 @@ $(function () {
                 {targets: [1], render: function (d, t, r) { return d ? '<b>' + esc(d) + '</b>' : '<span class="text-muted">Sin validar</span>'; }},
                 {targets: esNota ? [5] : [], render: function (d) { return '<small>' + esc(d) + '</small>'; }},
                 {targets: [esNota ? 6 : 4], class: 'text-end text-nowrap', render: function (d, t) { return t === 'display' ? pesos(d) : d; }},
+                {targets: esNota ? [] : [5], class: 'text-center', orderable: false, render: function (d, t, r) { return notasHtml(r); }},
                 {targets: [-2], class: 'text-center', orderable: false, render: function (d, t, r) { return estadoHtml(r); }},
                 {targets: [-1], class: 'text-center', orderable: false, render: function (d, t, r) { return opciones(r); }},
                 {targets: '_all', render: function (d, t) { return t === 'display' ? esc(d) : d; }}

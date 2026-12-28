@@ -104,6 +104,8 @@ class ListaBase(AccionesMixin, TemplateView):
 
     def accion_search(self, request):
         qs = self.modelo.objects.select_related('proveedor__document_type')
+        if self.modelo is DocumentoSoporte:
+            qs = qs.prefetch_related('notas_ajuste')
         inicio, fin = request.POST.get('start_date', ''), request.POST.get('end_date', '')
         if inicio and fin:
             qs = qs.filter(fecha__range=[inicio, fin])
@@ -136,7 +138,7 @@ class DocumentoSoporteListView(ListaBase):
             'can': {'edit': u.has_perm('documentos.change_documentosoporte'), 'validate': u.has_perm('documentos.validate_documentosoporte'),
                     'delete': u.has_perm('documentos.delete_documentosoporte'), 'download': u.has_perm('documentos.download_documentosoporte'),
                     'print': u.has_perm('documentos.print_documentosoporte'), 'note': u.has_perm('documentos.add_notaajuste')},
-            'nota_url': reverse('documentos_nota_create'),
+            'nota_url': reverse('documentos_nota_create'), 'notas_url': reverse('documentos_nota_list'),
         })
         return context
 

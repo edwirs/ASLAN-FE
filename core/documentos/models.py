@@ -146,7 +146,9 @@ class DocumentoSoporte(DocumentoBase):
 
     def toJSON(self, detalle=False):
         item = self.base_json()
-        item['tiene_notas'] = self.notas_ajuste.exists()
+        notas = sorted(self.notas_ajuste.all(), key=lambda n: n.id)   # usa el prefetch del listado
+        item['tiene_notas'] = bool(notas)
+        item['notas'] = [{'id': n.id, 'numero': n.numero or n.referencia, 'validado': n.validado} for n in notas]
         if detalle:
             item['lineas'] = [l.toJSON() for l in self.lineas.order_by('id')]
         return item
