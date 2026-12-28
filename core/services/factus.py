@@ -1178,9 +1178,24 @@ def download_support_file(kind, number, file_kind="pdf"):
     se devuelve tal cual.
     """
     try:
-        response = _support_request("GET", f"{SUPPORT_PATHS[kind]['base']}/{number}/download-{file_kind}")
+        # Ruta documentada en v2 y, si Factus no la reconoce, la forma de v1 (/v1/<recurso>/download-pdf/<número>)
+        base = SUPPORT_PATHS[kind]["base"]
+        rutas = (f"{base}/{number}/download-{file_kind}",
+                 f"{base.replace('/v2/', '/v1/', 1)}/download-{file_kind}/{number}")
+        primera = None
+        for ruta in rutas:
+            response = _support_request("GET", ruta)
+            if response.ok:
+                break
+            primera = primera or response
+            if response.status_code not in (404, 405):
+                break
         if not response.ok:
-            return _error_response(response, message="Factus no entregó el archivo")
+            fallo = _error_response(primera, message="Factus no entregó el archivo")
+            detalle = fallo.get("detail")
+            texto = (detalle.get("message") if isinstance(detalle, dict) else str(detalle or ""))[:200]
+            fallo["error"] = f"Factus no entregó el archivo de {number} (HTTP {primera.status_code})" + (f": {texto}" if texto else "")
+            return fallo
         if "json" not in response.headers.get("Content-Type", ""):
             return response.content
         body = response.json()
