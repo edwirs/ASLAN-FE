@@ -1053,8 +1053,8 @@ def _support_request(method, path, **kwargs):
 def get_support_numbering_range(kind="support"):
     """Rango activo y vigente del documento soporte (código 24) o de su nota de ajuste (25).
 
-    Devuelve el rango, ``{}`` si Factus no tiene uno identificable (se envía sin rango y Factus usa el único que haya) o
-    ``{"error": ...}``. Solo consulta: no reserva ni consume consecutivos.
+    Devuelve el rango o ``{"error": ...}`` (también si no hay ninguno: Factus exige ``numbering_range_id``).
+    Solo consulta: no reserva ni consume consecutivos.
     """
     response = get_numbering_ranges()
     if "error" in response:
@@ -1073,7 +1073,13 @@ def get_support_numbering_range(kind="support"):
     valid = [r for r in candidates if not r.get("is_expired")]
     if candidates and not valid:
         return {"error": "El rango de numeración de %s en Factus está vencido." % SUPPORT_PATHS[kind]["label"]}
-    return valid[0] if valid else {}
+    if valid:
+        return valid[0]
+    # Factus exige numbering_range_id: sin rango no se envía. Se listan los rangos que sí tiene para que se vea qué falta.
+    nombres = sorted({str(r.get("document") or "").strip() for r in ranges if r.get("document")})
+    return {"error": "En Factus no hay un rango de numeración activo para %s. Créelo en Factus (Rangos de numeración)%s."
+            % (SUPPORT_PATHS[kind]["label"],
+               (" y vuelva a validar. Rangos que tiene hoy: " + ", ".join(nombres)) if nombres else " y vuelva a validar")}
 
 
 def delete_support(kind, reference_code):
