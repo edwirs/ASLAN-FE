@@ -1,5 +1,5 @@
 {% extends 'body.html' %}
-{# Vista de una nota (crédito o de ajuste) dentro del sistema: datos principales y su formato de impresión. #}
+{# Vista de una nota (crédito o de ajuste) dentro del sistema: su formato de impresión. #}
 {% block content %}
     <div class="card card-outline card-info">
         <div class="card-header">
@@ -16,24 +16,6 @@
         </div>
         <div class="card-body">
             <div class="container-fluid">
-                <div class="row g-3 mb-3">
-                    {% for etiqueta, valor in datos %}
-                    <div class="col-12 col-md-6 col-xl-3">
-                        <div class="border rounded-3 p-3 h-100 bg-light">
-                            <div class="text-muted small fw-bold text-uppercase">{{ etiqueta }}</div>
-                            <div class="fw-bold fs-6 text-break">{{ valor|default:'—' }}</div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                    <div class="col-12 col-md-6 col-xl-3">
-                        <div class="border rounded-3 p-3 h-100 bg-light">
-                            <div class="text-muted small fw-bold text-uppercase">Estado DIAN</div>
-                            {% if validado %}<span class="badge bg-success fs-6"><i class="fas fa-check"></i> Validada</span>
-                            {% elif con_error %}<span class="badge bg-danger fs-6"><i class="fas fa-times"></i> Con error</span>
-                            {% else %}<span class="badge bg-warning text-dark fs-6"><i class="fas fa-clock"></i> Sin validar</span>{% endif %}
-                        </div>
-                    </div>
-                </div>
                 {% if print_url %}
                 <div class="border rounded-3 overflow-hidden bg-white">
                     <iframe id="frameDoc" src="{{ print_url }}" style="width: 100%; height: 1150px; border: 0;" title="{{ title }}"></iframe>
