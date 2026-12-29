@@ -183,7 +183,7 @@ def validar(modelo, pk, request=None):
             if 'error' in respuesta:
                 fallo = _mensaje_factus(respuesta)
             else:
-                datos = factus.parse_support_response(respuesta)
+                datos = factus.parse_support_response(respuesta, kind)
                 if not datos['number']:
                     fallo = 'Factus no devolvió el número del documento validado.'
         if fallo is None:

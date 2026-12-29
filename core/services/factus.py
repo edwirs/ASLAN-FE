@@ -1149,11 +1149,17 @@ def create_support(kind, document, reference_code, numbering_range_id=None, supp
         return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
 
 
-def parse_support_response(body):
-    """Lo que interesa guardar de la respuesta de Factus: número, CUDS, QR, enlace público y rango."""
+def parse_support_response(body, kind="support"):
+    """Lo que interesa guardar de la respuesta de Factus: número, CUDS, QR, enlace público y rango.
+
+    La respuesta de una nota de ajuste trae también el documento soporte al que se refiere: hay que tomar el bloque de
+    la nota (si no, la nota quedaría con el número del documento soporte).
+    """
     data = body.get("data", body) if isinstance(body, dict) else {}
     document = data
-    for key in ("support_document", "adjustment_note", "document", "bill"):
+    claves = (("adjustment_note", "document") if kind == "adjustment"
+              else ("support_document", "document", "bill"))
+    for key in claves:
         if isinstance(data.get(key), dict) and data[key].get("number"):
             document = data[key]
             break
