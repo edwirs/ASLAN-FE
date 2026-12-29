@@ -4,6 +4,7 @@ import logging
 import requests
 import qrcode
 import base64
+import zipfile
 from mimetypes import guess_type
 from io import BytesIO
 from django.conf import settings
@@ -38,9 +39,79 @@ def image_to_data_uri(image_field):
         logger.exception('No se pudo preparar la imagen para el PDF')
         return None
 
+# ---- Entrega por correo al adquiriente según la DIAN (Anexo técnico de factura electrónica, numeral 9.1) ----
+# Asunto: NIT;Nombre del facturador;Número del documento;Código del tipo de documento;Nombre comercial
+# Adjunto: un único .zip con el XML (AttachedDocument) y, dentro del mismo zip, el PDF; los documentos
+# complementarios van dentro de otro .zip incluido en él. Peso máximo por envío: 2 MB.
+DIAN_MAX_BYTES = 2 * 1024 * 1024
+DIAN_CODIGO_FACTURA = '01'
+DIAN_CODIGO_NOTA_CREDITO = '91'
+
+
+def _company_of(document):
+    company = Company.objects.filter(id=document.company_id).first() if getattr(document, 'company_id', None) else None
+    return company or Company.objects.filter(is_active=True).first() or Company.objects.first()
+
+
+def _dian_dv(number):
+    """Dígito de verificación de un NIT (algoritmo de la DIAN)."""
+    pesos = (3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71)
+    total = sum(int(d) * pesos[i] for i, d in enumerate(reversed(number)))
+    resto = total % 11
+    return str(11 - resto) if resto > 1 else str(resto)
+
+
+def _nit_sin_dv(ruc):
+    """NIT sin el dígito de verificación (el asunto lleva el NIT, no el DV). Acepta «900123456-7», «900.123.456-7» y,
+    si el DV quedó pegado sin guion («9001234567»), lo quita cuando el último dígito es el DV del resto."""
+    texto = str(ruc or '').replace('.', '').replace(' ', '')
+    if '-' in texto:
+        return texto.split('-')[0]
+    if texto.isdigit() and len(texto) == 10 and _dian_dv(texto[:-1]) == texto[-1]:
+        return texto[:-1]
+    return texto
+
+
+def dian_email_subject(company, number, document_code):
+    """Asunto del correo en el formato de la DIAN (el «;» es el separador, por eso se quita de los nombres)."""
+    limpio = lambda t: ' '.join(str(t or '').replace(';', ' ').split())
+    nit = _nit_sin_dv(limpio(company.ruc if company else ''))
+    nombre = limpio(company.name if company else '')
+    return ';'.join([nit, nombre, limpio(number), document_code, nombre])
+
+
+def build_dian_zip(xml_name, xml_content, pdf_name, pdf_content, extra_files=()):
+    """Un único .zip con el XML y el PDF; los documentos complementarios, en un .zip dentro del mismo."""
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(xml_name, xml_content)
+        zf.writestr(pdf_name, pdf_content)
+        if extra_files:
+            anexos = BytesIO()
+            with zipfile.ZipFile(anexos, 'w', zipfile.ZIP_DEFLATED) as za:
+                usados = set()
+                for name, content in extra_files:
+                    base, n = name, 1
+                    while name in usados:   # dos anexos con el mismo nombre no se pisan
+                        n += 1
+                        name = f'{os.path.splitext(base)[0]} ({n}){os.path.splitext(base)[1]}'
+                    usados.add(name)
+                    za.writestr(name, content)
+            zf.writestr('documentos_complementarios.zip', anexos.getvalue())
+    return buffer.getvalue()
+
+
+def _too_big_message(size, with_extras):
+    mb = size / (1024 * 1024)
+    if with_extras:
+        return (f'El correo pesa {mb:.1f} MB con los documentos anexos y la DIAN permite máximo 2 MB por envío. '
+                f'Quite o reduzca los anexos y vuelva a enviarlo.')
+    return f'El correo pesa {mb:.1f} MB y la DIAN permite máximo 2 MB por envío.'
+
+
 def send_sale_electronic_invoice_email(sale, request=None, target_email=None, extra_files=None):
-    """Envía la factura (PDF + XML) y sus documentos anexos. ``extra_files``: archivos subidos en este reenvío; van solo
-    en este correo y no se guardan en el servidor."""
+    """Envía la factura como lo pide la DIAN: un único .zip con el XML y el PDF, y los documentos anexos en un .zip
+    dentro del mismo. ``extra_files``: archivos subidos en este reenvío; van solo en este correo y no se guardan."""
     if sale.email_sent_count >= 4:
         return {
             "success": False,
@@ -57,31 +128,22 @@ def send_sale_electronic_invoice_email(sale, request=None, target_email=None, ex
         }
 
     try:
-        subject = f"Factura Electrónica de Venta - {sale.factus_invoice_id}"
+        number = sale.factus_invoice_id or str(sale.id)
+        subject = dian_email_subject(_company_of(sale), number, DIAN_CODIGO_FACTURA)
         message = (
             f"Estimado/a {client.names},\n\n"
-            f"Adjunto encontrará el documento equivalente (PDF), el archivo XML "
-            f"correspondiente a su factura electrónica #{sale.factus_invoice_id} "
-            f"y los documentos adicionales de su compra.\n\n"
+            f"Adjunto encontrará un archivo .zip con su factura electrónica #{number}: el XML "
+            f"y la representación gráfica (PDF), y los documentos adicionales de su compra si los hay.\n\n"
             f"Gracias por su compra."
         )
 
-        email = EmailMessage(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [client_email]
-        )
-
-        # 1. Adjuntar XML obtenido desde Factus
-        if sale.factus_invoice_id:
-            xml_content = download_invoice_xml(sale.factus_invoice_id)
-            if xml_content and not isinstance(xml_content, dict):
-                email.attach(
-                    filename=f"factura_{sale.factus_invoice_id}.xml",
-                    content=xml_content,
-                    mimetype="application/xml"
-                )
+        # 1. XML de Factus: es obligatorio en la entrega (sin él no se envía)
+        xml_content = download_invoice_xml(sale.factus_invoice_id) if sale.factus_invoice_id else None
+        if not xml_content or isinstance(xml_content, dict):
+            return {
+                "success": False,
+                "message": "No fue posible obtener el XML de la factura desde Factus: no se envió el correo.",
+            }
 
         # 2. Generar el PDF de la factura con Chromium. No se envía un correo
         # incompleto si el motor de PDF no está disponible.
@@ -91,13 +153,9 @@ def send_sale_electronic_invoice_email(sale, request=None, target_email=None, ex
                 "success": False,
                 "message": "No fue posible generar el PDF de la factura para el correo.",
             }
-        email.attach(
-            filename=f"factura_{sale.factus_invoice_id or sale.id}.pdf",
-            content=pdf_content,
-            mimetype="application/pdf"
-        )
 
         # 3. Documentos anexos de la factura (los guardados al registrarla): van en cada envío, también en los reenvíos
+        extras = []
         for stored in sale.get_attachments():
             field = getattr(stored, 'file', stored)
             name = stored.get_name() if hasattr(stored, 'get_name') else os.path.basename(field.name)
@@ -115,14 +173,22 @@ def send_sale_electronic_invoice_email(sale, request=None, target_email=None, ex
                                f'Edite la factura y vuelva a cargarlo.',
                 }
             if content:
-                email.attach(name, content, guess_type(name)[0] or 'application/octet-stream')
+                extras.append((name, content))
 
         # 4. Archivos que se adjuntan al reenviar (no se guardan)
         for uploaded in extra_files or []:
             uploaded.seek(0)
             content = uploaded.read()
             if content:
-                email.attach(os.path.basename(uploaded.name), content, 'application/pdf')
+                extras.append((os.path.basename(uploaded.name), content))
+
+        # 5. Un único .zip (XML + PDF + anexos en su propio .zip), como lo pide la DIAN
+        zip_content = build_dian_zip(f"factura_{number}.xml", xml_content, f"factura_{number}.pdf", pdf_content, extras)
+        if len(zip_content) > DIAN_MAX_BYTES:
+            return {"success": False, "message": _too_big_message(len(zip_content), bool(extras))}
+
+        email = EmailMessage(subject, message, settings.DEFAULT_FROM_EMAIL, [client_email])
+        email.attach(f"factura_{number}.zip", zip_content, "application/zip")
 
         # Enviar correo
         email.send(fail_silently=False)
@@ -226,30 +292,23 @@ def send_credit_note_electronic_email(credit_note, request=None, target_email=No
         }
 
     try:
-        subject = f"Nota Crédito Electrónica - {credit_note.factus_credit_note_number}"
+        number = credit_note.factus_credit_note_number or str(credit_note.id)
+        subject = dian_email_subject(_company_of(credit_note), number, DIAN_CODIGO_NOTA_CREDITO)
         message = (
             f"Estimado/a {client.names},\n\n"
-            f"Adjunto encontrará el documento equivalente (PDF) y el archivo XML "
-            f"correspondiente a la nota crédito electrónica #{credit_note.factus_credit_note_number}.\n\n"
+            f"Adjunto encontrará un archivo .zip con su nota crédito electrónica #{number}: el XML "
+            f"y la representación gráfica (PDF).\n\n"
             f"Gracias por su preferencia."
         )
 
-        email = EmailMessage(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [client_email]
-        )
-
-        # 1. Adjuntar XML obtenido desde Factus
-        if credit_note.factus_credit_note_number:
-            xml_content = download_credit_note_xml(credit_note.factus_credit_note_number)
-            if xml_content and not isinstance(xml_content, dict):
-                email.attach(
-                    filename=f"nota_credito_{credit_note.factus_credit_note_number}.xml",
-                    content=xml_content,
-                    mimetype="application/xml"
-                )
+        # 1. XML de Factus: es obligatorio en la entrega (sin él no se envía)
+        xml_content = (download_credit_note_xml(credit_note.factus_credit_note_number)
+                       if credit_note.factus_credit_note_number else None)
+        if not xml_content or isinstance(xml_content, dict):
+            return {
+                "success": False,
+                "message": "No fue posible obtener el XML de la nota crédito desde Factus: no se envió el correo.",
+            }
 
         # 2. Generar el PDF de la nota crédito con Chromium. No se envía un
         # correo incompleto si el motor de PDF no está disponible.
@@ -259,11 +318,14 @@ def send_credit_note_electronic_email(credit_note, request=None, target_email=No
                 "success": False,
                 "message": "No fue posible generar el PDF de la nota crédito para el correo.",
             }
-        email.attach(
-            filename=f"nota_credito_{credit_note.factus_credit_note_number or credit_note.id}.pdf",
-            content=pdf_content,
-            mimetype="application/pdf"
-        )
+
+        # 3. Un único .zip con el XML y el PDF, como lo pide la DIAN
+        zip_content = build_dian_zip(f"nota_credito_{number}.xml", xml_content, f"nota_credito_{number}.pdf", pdf_content)
+        if len(zip_content) > DIAN_MAX_BYTES:
+            return {"success": False, "message": _too_big_message(len(zip_content), False)}
+
+        email = EmailMessage(subject, message, settings.DEFAULT_FROM_EMAIL, [client_email])
+        email.attach(f"nota_credito_{number}.zip", zip_content, "application/zip")
 
         email.send(fail_silently=False)
 

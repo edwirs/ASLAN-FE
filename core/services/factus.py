@@ -382,6 +382,19 @@ def import_invoice(sale, number, cufe):
         return {"error": "No fue posible comunicarse con Factus", "detail": str(exc)}
 
 
+def _xml_from_response(response):
+    """XML (bytes) de una descarga de Factus: viene en Base64 dentro de un JSON (``xml_base_64_encoded``) o, si no,
+    como el archivo directo."""
+    if "json" not in (response.headers.get("Content-Type") or ""):
+        return response.content
+    body = response.json()
+    data = body.get("data", body) if isinstance(body, dict) else {}
+    encoded = data.get("xml_base_64_encoded") or data.get("file") or data.get("content")
+    if not encoded:
+        return {"error": "Factus no devolvió el XML"}
+    return base64.b64decode(encoded)
+
+
 def download_invoice_xml(bill_number):
     """
     Consume el endpoint de Factus para obtener el contenido XML
@@ -399,7 +412,7 @@ def download_invoice_xml(bill_number):
         )
         if not response.ok:
             return _error_response(response)
-        return response.content
+        return _xml_from_response(response)
     except FactusConfigError as exc:
         return {"error": str(exc)}
     except (requests.RequestException, ValueError) as exc:
@@ -571,7 +584,7 @@ def download_credit_note_xml(number):
         )
         if not response.ok:
             return _error_response(response)
-        return response.content
+        return _xml_from_response(response)
     except FactusConfigError as exc:
         return {"error": str(exc)}
     except (requests.RequestException, ValueError) as exc:
