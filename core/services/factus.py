@@ -395,6 +395,36 @@ def _xml_from_response(response):
     return base64.b64decode(encoded)
 
 
+def _download_attached_document(path, label):
+    """AttachedDocument (bytes): el XML que se entrega al adquiriente. Contiene el documento y la respuesta de
+    validación de la DIAN; los buzones de recepción rechazan el XML de la factura sola («Se recibió: Invoice»)."""
+    try:
+        config = _get_active_config()
+        response = requests.get(
+            f"{config.api_url}{path}",
+            headers={"Authorization": f"Bearer {get_token(config)}", "Accept": "application/json"},
+            timeout=REQUEST_TIMEOUT,
+        )
+        if not response.ok:
+            return _error_response(response, message=f"Factus no entregó el AttachedDocument de {label}")
+        return _xml_from_response(response)
+    except FactusConfigError as exc:
+        return {"error": str(exc)}
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        logger.exception("No fue posible descargar el AttachedDocument de %s", label)
+        return {"error": "No fue posible descargar el AttachedDocument", "detail": str(exc)}
+
+
+def download_invoice_attached_document(bill_number):
+    """``GET /v2/bills/:number/download-attached-document-xml``."""
+    return _download_attached_document(f"/v2/bills/{bill_number}/download-attached-document-xml", f"la factura {bill_number}")
+
+
+def download_credit_note_attached_document(number):
+    """``GET /v2/credit-notes/:number/download-attached-document-xml``."""
+    return _download_attached_document(f"/v2/credit-notes/{number}/download-attached-document-xml", f"la nota crédito {number}")
+
+
 def download_invoice_xml(bill_number):
     """
     Consume el endpoint de Factus para obtener el contenido XML

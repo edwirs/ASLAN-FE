@@ -10,7 +10,7 @@ from io import BytesIO
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
-from core.services.factus import download_invoice_xml, download_invoice_pdf, download_credit_note_xml
+from core.services.factus import download_invoice_attached_document, download_credit_note_attached_document
 from core.pos.attachments import RETENTION_DAYS
 from core.pos.models import Company
 
@@ -41,7 +41,7 @@ def image_to_data_uri(image_field):
 
 # ---- Entrega por correo al adquiriente según la DIAN (Anexo técnico de factura electrónica, numeral 9.1) ----
 # Asunto: NIT;Nombre del facturador;Número del documento;Código del tipo de documento;Nombre comercial
-# Adjunto: un único .zip con el XML (AttachedDocument) y, dentro del mismo zip, el PDF; los documentos
+# Adjunto: un único .zip con el XML AttachedDocument (no el de la factura sola) y, dentro del mismo zip, el PDF; los documentos
 # complementarios van dentro de otro .zip incluido en él. Peso máximo por envío: 2 MB.
 DIAN_MAX_BYTES = 2 * 1024 * 1024
 DIAN_CODIGO_FACTURA = '01'
@@ -137,12 +137,12 @@ def send_sale_electronic_invoice_email(sale, request=None, target_email=None, ex
             f"Gracias por su compra."
         )
 
-        # 1. XML de Factus: es obligatorio en la entrega (sin él no se envía)
-        xml_content = download_invoice_xml(sale.factus_invoice_id) if sale.factus_invoice_id else None
+        # 1. AttachedDocument de Factus (factura + validación DIAN): es obligatorio en la entrega (sin él no se envía)
+        xml_content = download_invoice_attached_document(sale.factus_invoice_id) if sale.factus_invoice_id else None
         if not xml_content or isinstance(xml_content, dict):
             return {
                 "success": False,
-                "message": "No fue posible obtener el XML de la factura desde Factus: no se envió el correo.",
+                "message": "No fue posible obtener de Factus el XML (AttachedDocument) de la factura: no se envió el correo.",
             }
 
         # 2. Generar el PDF de la factura con Chromium. No se envía un correo
@@ -301,13 +301,13 @@ def send_credit_note_electronic_email(credit_note, request=None, target_email=No
             f"Gracias por su preferencia."
         )
 
-        # 1. XML de Factus: es obligatorio en la entrega (sin él no se envía)
-        xml_content = (download_credit_note_xml(credit_note.factus_credit_note_number)
+        # 1. AttachedDocument de Factus (nota + validación DIAN): es obligatorio en la entrega (sin él no se envía)
+        xml_content = (download_credit_note_attached_document(credit_note.factus_credit_note_number)
                        if credit_note.factus_credit_note_number else None)
         if not xml_content or isinstance(xml_content, dict):
             return {
                 "success": False,
-                "message": "No fue posible obtener el XML de la nota crédito desde Factus: no se envió el correo.",
+                "message": "No fue posible obtener de Factus el XML (AttachedDocument) de la nota crédito: no se envió el correo.",
             }
 
         # 2. Generar el PDF de la nota crédito con Chromium. No se envía un
